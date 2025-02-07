@@ -1,0 +1,70 @@
+/* Board.css */
+.board {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    margin-top: 30px;
+    background-color: #f2f2f2; /* Light grey background */
+    border-radius: 15px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1); /* Light shadow for depth */
+    padding: 20px;
+  }
+  
+  .row {
+    display: flex;
+  }
+  
+  .cell {
+    width: 60px;  /* Increased cell size */
+    height: 60px;
+    border: 2px solid #003366;  /* Dark blue border */
+    display: inline-block;
+    text-align: center;
+    line-height: 60px;
+    cursor: pointer;
+    background-color: #ffffff;
+    transition: all 0.3s ease;  /* Smooth transition for hover effect */
+    border-radius: 10px;
+  }
+  
+  .cell:hover {
+    background-color: #66B3FF;  /* Light blue on hover */
+    transform: scale(1.1);  /* Slightly enlarge on hover */
+  }
+  
+  .piece {
+    font-size: 36px;  /* Larger piece size */
+  }
+  
+  .black {
+    color: black;
+  }
+  
+  .white {
+    color: white;
+  }
+  
+  /* Score and Controls styles */
+  h1 {
+    font-family: 'Poppins', sans-serif;
+    color: #003366;  /* Dark blue text */
+    font-size: 36px;
+    margin-bottom: 20px;
+  }
+  
+  button {
+    background-color: #003366;
+    color: white;
+    font-size: 16px;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+  }
+  
+  button:hover {
+    background-color: #66B3FF;  /* Hover effect for buttons */
+  }
+  
