@@ -26,3 +26,22 @@ button {
 button:hover {
   background-color: #66B3FF;
 }
+
+.back-button {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  background-color: #ff6666;  /* Red button */
+  color: white;
+  font-size: 16px;
+  padding: 12px 24px;
+  border-radius: 8px;
+  cursor: pointer;
+  border: none;
+  transition: background-color 0.3s ease, transform 0.2s ease;
+}
+
+.back-button:hover {
+  background-color: #ff3333;
+  transform: scale(1.1);
+}
