@@ -1,14 +1,11 @@
 import React, { useState } from "react";
 import Board from "./components/Board";
-import Score from "./components/Score";
 import Controls from "./components/Controls";
 import GameMode from "./components/GameMode";
 import "./App.css";
 
 function App() {
   const [gameMode, setGameMode] = useState(null);
-  const [blackScore, setBlackScore] = useState(0);
-  const [whiteScore, setWhiteScore] = useState(0);
 
   const handleSelectMode = (mode) => {
     setGameMode(mode);
@@ -38,7 +35,6 @@ function App() {
           <button className="back-button" onClick={handleBackToModeSelection}>
             ⬅ Back to Mode Selection
           </button>
-          <Score blackScore={blackScore} whiteScore={whiteScore} />
           <Board />
           <Controls onStart={handleStart} onReset={handleReset} />
         </>
