@@ -31,4 +31,11 @@
   .white {
     background: radial-gradient(circle at 30% 30%, #fff, #ccc);
   }
-  
+  .hint-text {
+    position: absolute;
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+    text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.7);
+    pointer-events: none;
+  }

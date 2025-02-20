@@ -5,7 +5,9 @@ const Cell = ({ row, col, value, onClick, isHint, hintColor }) => {
   return (
     <div className="cell" onClick={onClick}>
       {value && <div className={`piece ${value}`}></div>}
-      {isHint && !value && <div className={`piece hint ${hintColor}`}></div>}
+      {isHint && !value && <div className={`piece hint ${hintColor}`}>
+        <span className='hint-text'>{String.fromCharCode(65+col)}{row+1}</span>  
+      </div>}
     </div>
   );
 };

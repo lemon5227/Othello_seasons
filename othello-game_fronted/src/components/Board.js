@@ -14,6 +14,7 @@ const Board = () => {
   const [blackScore, setBlackScore] = useState(2);
   const [whiteScore, setWhiteScore] = useState(2);
   const [validMoves, setValidMoves] = useState([]);
+  const [winner, setWinner] = useState(null);
 
   // 使用 useMemo 缓存 directions 数组
   const directions = useMemo(() => [
@@ -50,9 +51,38 @@ const Board = () => {
     return moves;
   }, [directions]);  // directions 不变，其他依赖项是 board 和 currentPlayer
 
+
   useEffect(() => {
-    setValidMoves(getValidMoves(currentPlayer, board));
-  }, [board, currentPlayer, getValidMoves]);  // 依赖 getValidMoves，这样它会在 getValidMoves 更新时重新运行
+    const moves = getValidMoves(currentPlayer, board);
+    setValidMoves(moves);
+  }, [board, currentPlayer, getValidMoves]);
+  
+  useEffect(() => {
+    if (validMoves.length === 0) {
+      const opponent = currentPlayer === 'black' ? 'white' : 'black';
+      const opponentMoves = getValidMoves(opponent, board);
+  
+      if (opponentMoves.length === 0) {
+        // 双方都无有效移动，计算最终得分
+        if (blackScore > whiteScore) {
+          setWinner('Black Wins!');
+        } else if (whiteScore > blackScore) {
+          setWinner('White Wins!');
+        } else {
+          setWinner('It\'s a Tie!');
+        }
+      } else {
+        setCurrentPlayer(opponent); // 让对手继续走
+      }
+    }
+  }, [validMoves, currentPlayer, board, getValidMoves, blackScore, whiteScore]);
+
+  useEffect(() => {
+    if (winner) {
+      startFireworks();
+    }
+  }, [winner]);
+  
 
   const handleCellClick = (row, col) => {
     if (board[row][col] !== null) return;
@@ -102,6 +132,83 @@ const Board = () => {
     setWhiteScore(white);
   };
 
+  const startFireworks = () => {
+    const canvas = document.getElementById("fireworks");
+    const ctx = canvas.getContext("2d");
+  
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  
+    let particles = [];
+  
+    function Particle(x, y, color, velocity) {
+      this.x = x;
+      this.y = y;
+      this.color = color;
+      this.velocity = velocity;
+      this.alpha = 1;
+  
+      this.update = () => {
+        this.velocity.y += 0.02; // 模拟重力
+        this.x += this.velocity.x;
+        this.y += this.velocity.y;
+        this.alpha -= 0.01; // 渐隐
+      };
+  
+      this.draw = () => {
+        ctx.globalAlpha = this.alpha;
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      };
+    }
+  
+    function createFirework(x, y) {
+      const colors = ["#ff0000", "#ff7300", "#ffeb00", "#0aff00", "#00bfff", "#9900ff"];
+      for (let i = 0; i < 50; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 5;
+        const velocity = {
+          x: Math.cos(angle) * speed,
+          y: Math.sin(angle) * speed,
+        };
+        particles.push(new Particle(x, y, colors[Math.floor(Math.random() * colors.length)], velocity));
+      }
+    }
+  
+    function animate() {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.1)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      particles.forEach((particle, index) => {
+        particle.update();
+        particle.draw();
+        if (particle.alpha <= 0) {
+          particles.splice(index, 1);
+        }
+      });
+  
+      requestAnimationFrame(animate);
+    }
+  
+    // 生成烟花
+    for (let i = 0; i < 5; i++) {
+      setTimeout(() => {
+        createFirework(Math.random() * canvas.width, Math.random() * canvas.height * 0.6);
+      }, i * 500);
+    }
+  
+    animate();
+  
+    // 3秒后清除烟花
+    setTimeout(() => {
+      particles = [];
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }, 3000);
+  };
+  
+
   return (
     <div className="board-container">
       <h2>Current Player: {currentPlayer}</h2>
@@ -139,6 +246,17 @@ const Board = () => {
           ))}
         </div>
       </div>
+
+      {/* add winner pop up */}
+      {winner && (
+        <div className='winner-popup'>
+          <canvas id='fireworks'></canvas>
+          <div className='winner-box'>
+            <h2>{winner}</h2>
+            <button onClick={()=> window.location.reload()}>Restart</button>
+            </div>
+        </div>
+      )}
     </div>
   );
 };
