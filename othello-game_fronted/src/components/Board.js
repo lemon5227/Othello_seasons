@@ -88,7 +88,7 @@ const Board = () => {
     if (board[row][col] !== null) return;
 
     let newBoard = board.map(row => [...row]);
-    let validMove = false;
+    let flippedCells = [];
 
     directions.forEach(([dx, dy]) => {
       let flipped = [];
@@ -102,19 +102,38 @@ const Board = () => {
       }
 
       if (flipped.length > 0 && x >= 0 && x < 8 && y >= 0 && y < 8 && newBoard[x][y] === currentPlayer) {
-        validMove = true;
-        flipped.forEach(([fx, fy]) => {
-          newBoard[fx][fy] = currentPlayer;
-        });
+        flippedCells.push(...flipped);
       }
     });
 
-    if (!validMove) return;
+    if (flippedCells.length === 0) return;
 
-    newBoard[row][col] = currentPlayer;
-    setBoard(newBoard);
-    setCurrentPlayer(currentPlayer === 'black' ? 'white' : 'black');
-    calculateScore(newBoard);
+
+    // mark the cells to be flipped
+    setBoard(prevBoard => {
+      let tempBoard = prevBoard.map(row => [...row]);
+      flippedCells.forEach(([fx, fy]) => {
+        tempBoard[fx][fy] = 'flipping'; // mark as flipping in the temp board
+      });
+      return tempBoard;
+    });
+
+    //filp the cells after 300ms
+    setTimeout(() => {
+      setBoard(prevBoard => {
+        let updatedBoard = prevBoard.map(row => [...row]);
+        flippedCells.forEach(([fx, fy]) => {
+          updatedBoard[fx][fy] = currentPlayer;
+        });
+
+        updatedBoard[row][col] = currentPlayer;
+        return updatedBoard;
+
+      });
+      
+      setCurrentPlayer(currentPlayer === 'black' ? 'white' : 'black');
+      calculateScore(newBoard);
+    }, 300);
   };
 
   const calculateScore = (newBoard) => {
