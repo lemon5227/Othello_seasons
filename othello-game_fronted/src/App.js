@@ -35,7 +35,7 @@ function App() {
           <button className="back-button" onClick={handleBackToModeSelection}>
             ⬅ Back to Mode Selection
           </button>
-          <Board />
+          <Board gameMode={gameMode} />
           <Controls onStart={handleStart} onReset={handleReset} />
         </>
       )}
