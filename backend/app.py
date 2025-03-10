@@ -1,9 +1,13 @@
-from flask import Flask
+from flask import Flask, jsonify
 from flask_socketio import SocketIO
+import numpy as np
+import random
+from threading import Lock
 
 # Initialize Flask and WebSocket
 app = Flask(__name__)
 socketio = SocketIO(app, cors_allowed_origins="*")
+
 
 ### 1️⃣ Handle speech input from the frontend
 @socketio.on("speech_move")

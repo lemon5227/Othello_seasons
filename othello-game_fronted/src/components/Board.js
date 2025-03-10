@@ -40,9 +40,80 @@ const Board = ({ gameMode = 'local' }) => {
     }
   }, [board, currentPlayer, updateValidMoves, validMoves]); // 添加validMoves到依赖项
 
+  useEffect(() => {
+    const fetchAIMove = async() =>{
+      if(gameMode === 'ai' && currentPlayer === 'white' && !winner){
+        try {
+          //convert board (black = 1 white = -1 empty = 0)
+          const aiBoard = board.map(row =>
+            row.map(cell =>{
+              if(cell === 'black') return 1;
+              if(cell === 'white') return -1;
+              return 0;
+            })
+          );
+
+          //send to backend
+          const response = await fetch("http://localhost:5000/ai-move",{
+            method: 'POST',
+            headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({
+              board: aiBoard,
+              player: -1 //white
+            })
+          });
+
+          const {row, col} = await response.json();
+
+          //check the move is valid
+          const validMove = validMoves.some(([r,c]) => r === row && c === col);
+          if(!validMove) {
+            console.log('Invalid move');
+            return;
+          }
+
+          //handle the move
+          const handler = GameHandlers[gameMode];
+          const result = handler.handleMove(board, row, col, currentPlayer);
+          if(!result) return;
+
+          //flip animation
+          setBoard(prev =>{
+            const temp = prev.map(r => [...r]);
+            result.flippedCells.forEach(([x,y]) =>{
+              temp[x][y] = 'flipping';
+            });
+            temp[row][col] = 'flipping';
+            return temp;
+          });
+
+          //update board
+          setTimeout(() =>{
+            setBoard(result.newBoard);
+            const scores = calculateScore(result.newBoard);
+            setBlackScore(scores.black);
+            setBlackScore(scores.white);
+            setCurrentPlayer(result.nextPlayer);
+          },300);
+
+        } catch (error) {
+          console.log('AI move error:', error);
+          setCurrentPlayer('black');
+        }
+      }
+    };
+    fetchAIMove();
+  },[gameMode,currentPlayer,board,validMoves,winner]);
+
   const handleCellClick = (row, col) => {
     if (board[row][col] !== null || winner) return;
+    if(
+      board[row][col] !== null ||
+      winner ||
+      !validMoves.some(([r,c]) => r === row && c === col)
+    )return;
 
+    
     const handler = GameHandlers[gameMode];
     const result = handler.handleMove(board, row, col, currentPlayer);
     
