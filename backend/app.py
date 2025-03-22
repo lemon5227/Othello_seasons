@@ -23,7 +23,7 @@ def handle_speech_move(data):
 
 ### 2️⃣ Handle AI move request (if playing against AI)
 @socketio.on("request_ai_move")
-def handle_ai_move():
+def handle_ai_move(data):
     """
     1. Compute the AI's best move
     2. Send the AI's move result back to the frontend
