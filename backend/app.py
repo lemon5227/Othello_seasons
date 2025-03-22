@@ -3,6 +3,7 @@ from flask_socketio import SocketIO
 import numpy as np
 import random
 from threading import Lock
+from IA import get_ai_move_from_json
 
 # Initialize Flask and WebSocket
 app = Flask(__name__)
@@ -27,7 +28,13 @@ def handle_ai_move():
     1. Compute the AI's best move
     2. Send the AI's move result back to the frontend
     """
-    pass  # Call the AI logic function (Handled by Raphaël)
+    move = get_ai_move_from_json(data)
+    if move:
+        row, col = move
+        emit("ai_move_response", {"row": row, "col": col})
+    else:
+        emit("ai_move_response", {"row": None, "col": None})
+    
 
 ### 3️⃣ Synchronize board state between two Raspberry Pi devices
 @socketio.on("sync_board")

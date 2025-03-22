@@ -14,22 +14,22 @@ def print_board(board):
 def is_valid_move(board, row, col, player):
     if board[row, col] != '.':
         return False
-    
+
     opponent = 'O' if player == 'X' else 'X'
     directions = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
-    
+
     for dr, dc in directions:
         r, c = row + dr, col + dc
         found_opponent = False
-        
+
         while 0 <= r < 8 and 0 <= c < 8 and board[r, c] == opponent:
             found_opponent = True
             r += dr
             c += dc
-        
+
         if found_opponent and 0 <= r < 8 and 0 <= c < 8 and board[r, c] == player:
             return True
-    
+
     return False
 
 def get_valid_moves(board, player):
@@ -40,7 +40,7 @@ def apply_move(board, row, col, player):
     board[row, col] = player
     opponent = 'O' if player == 'X' else 'X'
     directions = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
-    
+
     for dr, dc in directions:
         r, c = row + dr, col + dc
         flip = []
@@ -48,7 +48,7 @@ def apply_move(board, row, col, player):
             flip.append((r, c))
             r += dr
             c += dc
-        
+
         if flip and 0 <= r < 8 and 0 <= c < 8 and board[r, c] == player:
             for fr, fc in flip:
                 board[fr, fc] = player
@@ -59,10 +59,10 @@ def evaluate_board(board, player):
 def minimax(board, depth, maximizing, player):
     opponent = 'O' if player == 'X' else 'X'
     valid_moves = get_valid_moves(board, player if maximizing else opponent)
-    
+
     if depth == 0 or not valid_moves:
         return evaluate_board(board, player), None
-    
+
     if maximizing:
         max_eval = float('-inf')
         best_move = None
@@ -88,21 +88,34 @@ def ai_move(board, player):
     _, best_move = minimax(board, 3, True, player)
     return best_move
 
+def get_ai_move_from_json(data):
+    """
+    data: {
+        "board": [list of 8 strings],
+        "player": "O" or "X"
+    }
+    Returns: (row, col) tuple or None
+    """
+    board_list = data["board"]
+    player = data["player"]
+    board = np.array([list(row) for row in board_list])
+    return ai_move(board, player)
+
 def play_othello():
     board = initialize_board()
     player = 'X'  # Human player starts
-    
+
     while True:
         print_board(board)
         moves = get_valid_moves(board, player)
-        
+
         if not moves:
             print(f"{player} cannot play, turn skipped.")
             player = 'O' if player == 'X' else 'X'
             if not get_valid_moves(board, player):
                 break
             continue
-        
+
         if player == 'X':
             move = input("Enter your move (e.g., E3): ")
             if len(move) != 2 or move[0] not in 'ABCDEFGH' or move[1] not in '12345678':
@@ -115,10 +128,10 @@ def play_othello():
         else:
             row, col = ai_move(board, player)
             print(f"AI plays {chr(col + ord('A'))}{row + 1}")
-        
+
         apply_move(board, row, col, player)
         player = 'O' if player == 'X' else 'X'
-    
+
     print_board(board)
     count_x, count_o = np.sum(board == 'X'), np.sum(board == 'O')
     print(f"Final score: X={count_x}, O={count_o}")
