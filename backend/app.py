@@ -1,12 +1,13 @@
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 from flask_socketio import SocketIO
 import numpy as np
 import random
 from threading import Lock
-from IA import get_ai_move_from_json
-
+from game_logic.IA import get_ai_move_from_json
+from flask_cors import CORS
 # Initialize Flask and WebSocket
 app = Flask(__name__)
+CORS(app)
 socketio = SocketIO(app, cors_allowed_origins="*")
 
 
@@ -22,11 +23,29 @@ def handle_speech_move(data):
     pass  # Call the speech recognition function (Handled by Joris)
 
 ### 2️⃣ Handle AI move request (if playing against AI)
-@socketio.on("request_ai_move")
-def handle_ai_move(data):
+### HTTP Route for AI Move ###
+@app.route('/ai/move', methods=['POST','OPTIONS'])
+def handle_ai_move_http():
     """
-    1. Compute the AI's best move
-    2. Send the AI's move result back to the frontend
+    Handle HTTP request for AI move
+    """
+    if request.method == 'OPTIONS':
+        return jsonify({"message": "CORS preflight passed"}), 200
+    data = request.json  # Get JSON data from POST request
+    #print(data)    
+    move = get_ai_move_from_json(data)
+    if move:
+        row, col = move
+        #print(f"AI plays {chr(col + ord('A'))}{row + 1}")
+        return jsonify({"row": row, "col": col})
+    else:
+        return jsonify({"row": None, "col": None}), 400  # Bad Request if no move
+
+### WebSocket Route for AI Move ###
+@socketio.on("request_ai_move")
+def handle_ai_move_ws(data):
+    """
+    Handle WebSocket event for AI move
     """
     move = get_ai_move_from_json(data)
     if move:

@@ -15,6 +15,10 @@ const directions = [
 
 export const getValidMoves = (board, player) => {
   const moves = new Set();
+  const directions = [
+    [-1, 0], [1, 0], [0, -1], [0, 1],
+    [-1, -1], [-1, 1], [1, -1], [1, 1]
+  ];
 
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
@@ -25,15 +29,25 @@ export const getValidMoves = (board, player) => {
         let y = col + dy;
         let foundOpponent = false;
 
-        while (x >= 0 && x < 8 && y >= 0 && y < 8 && 
-               board[x][y] !== null && board[x][y] !== player) {
+        // 只检查对手棋子路径
+        while (
+          x >= 0 && x < 8 &&
+          y >= 0 && y < 8 &&
+          board[x][y] !== null &&
+          board[x][y] !== player
+        ) {
           foundOpponent = true;
           x += dx;
           y += dy;
         }
 
-        if (foundOpponent && x >= 0 && x < 8 && y >= 0 && 
-            y < 8 && board[x][y] === player) {
+        // 确认路径末端是己方棋子且中间有对手棋子
+        if (
+          foundOpponent &&
+          x >= 0 && x < 8 &&
+          y >= 0 && y < 8 &&
+          board[x][y] === player
+        ) {
           moves.add(`${row},${col}`);
           break;
         }
@@ -41,9 +55,9 @@ export const getValidMoves = (board, player) => {
     }
   }
 
-  return Array.from(moves).map(move => {
-    const [r, c] = move.split(',').map(Number);
-    return [r, c];
+  return Array.from(moves).map(pos => {
+    const [row, col] = pos.split(',').map(Number);
+    return [row, col];
   });
 };
 
@@ -112,7 +126,6 @@ export const GameHandlers = {
   },
   ai: {
     handleMove: (board, row, col, currentPlayer) => {
-      // 先保留本地逻辑，后续可添加AI
       const moveResult = makeMove(board, row, col, currentPlayer);
       if (!moveResult) return null;
       

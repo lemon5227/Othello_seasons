@@ -97,8 +97,13 @@ def get_ai_move_from_json(data):
     Returns: (row, col) tuple or None
     """
     board_list = data["board"]
-    player = data["player"]
-    board = np.array([list(row) for row in board_list])
+    player = "O" if data["player"] == -1 else "X" # Convert player from -1/1 to O/X
+
+    # Convert integer board to numpy array
+    board = np.array([
+        ["." if cell == 0 else "O" if cell == -1 else "X" for cell in row]
+        for row in board_list
+    ], dtype=str)
     return ai_move(board, player)
 
 def play_othello():

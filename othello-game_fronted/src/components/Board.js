@@ -1,5 +1,5 @@
 // src/components/Board.js
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect} from 'react';
 import { 
   initializeBoard,
   getValidMoves,
@@ -16,17 +16,15 @@ const Board = ({ gameMode = 'local' }) => {
   const [whiteScore, setWhiteScore] = useState(2);
   const [validMoves, setValidMoves] = useState([]);
   const [winner, setWinner] = useState(null);
+  const [isFetching, setIsFetching] = useState(false);
 
-  const updateValidMoves = useCallback(() => {
-    const moves = getValidMoves(board, currentPlayer);
-    setValidMoves(moves);
-  }, [board, currentPlayer]);
 
   useEffect(() => {
-    updateValidMoves();
+    const moves = getValidMoves(board, currentPlayer);
+    setValidMoves(moves);
   
     // 游戏结束判断逻辑
-    if (validMoves.length === 0) {
+    if (moves.length === 0) {
       const opponent = currentPlayer === 'black' ? 'white' : 'black';
       const opponentMoves = getValidMoves(board, opponent);
       
@@ -38,72 +36,75 @@ const Board = ({ gameMode = 'local' }) => {
         setCurrentPlayer(opponent);
       }
     }
-  }, [board, currentPlayer, updateValidMoves, validMoves]); // 添加validMoves到依赖项
+  }, [board, currentPlayer]); 
+
 
   useEffect(() => {
-    const fetchAIMove = async() =>{
-      if(gameMode === 'ai' && currentPlayer === 'white' && !winner){
-        try {
-          //convert board (black = 1 white = -1 empty = 0)
-          const aiBoard = board.map(row =>
-            row.map(cell =>{
-              if(cell === 'black') return 1;
-              if(cell === 'white') return -1;
-              return 0;
-            })
-          );
-
-          //send to backend
-          const response = await fetch("http://localhost:5000/ai-move",{
-            method: 'POST',
-            headers:{'Content-Type':'application/json'},
-            body: JSON.stringify({
-              board: aiBoard,
-              player: -1 //white
-            })
-          });
-
-          const {row, col} = await response.json();
-
-          //check the move is valid
-          const validMove = validMoves.some(([r,c]) => r === row && c === col);
-          if(!validMove) {
-            console.log('Invalid move');
-            return;
-          }
-
-          //handle the move
-          const handler = GameHandlers[gameMode];
-          const result = handler.handleMove(board, row, col, currentPlayer);
-          if(!result) return;
-
-          //flip animation
-          setBoard(prev =>{
-            const temp = prev.map(r => [...r]);
-            result.flippedCells.forEach(([x,y]) =>{
-              temp[x][y] = 'flipping';
-            });
-            temp[row][col] = 'flipping';
-            return temp;
-          });
-
-          //update board
-          setTimeout(() =>{
-            setBoard(result.newBoard);
-            const scores = calculateScore(result.newBoard);
-            setBlackScore(scores.black);
-            setBlackScore(scores.white);
-            setCurrentPlayer(result.nextPlayer);
-          },300);
-
-        } catch (error) {
-          console.log('AI move error:', error);
+    const abortController = new AbortController();
+  
+    const fetchAIMove = async () => {
+      if (gameMode !== 'ai' || currentPlayer !== 'white' || winner) return;
+  
+      try {
+        // black: 1, white: -1, empty: 0
+        const aiBoard = board.map(row => 
+          row.map(cell => cell === 'black' ? 1 : cell === 'white' ? -1 : 0)
+        );
+  
+        // send POST request to AI server
+        const response = await fetch("http://localhost:5000/ai/move", {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ board: aiBoard, player: -1 }),
+          signal: abortController.signal // 关键：绑定中止控制器
+        });
+  
+        // quit if the request was aborted
+        if (abortController.signal.aborted) return;
+  
+        // handle AI response
+        const { col: aiCol, row: aiRow } = await response.json();
+        const latestValidMoves = getValidMoves(board, currentPlayer);
+  
+        // validate AI move
+        if (!latestValidMoves.some(([r, c]) => r === aiRow && c === aiCol)) {
           setCurrentPlayer('black');
+          return;
+        }
+  
+        // handle AI move
+        const result = GameHandlers[gameMode].handleMove(board, aiRow, aiCol, currentPlayer);
+        if (!result) return;
+  
+        // update board with flipping animation
+        setBoard(prev => {
+          const temp = prev.map(r => [...r]);
+          result.flippedCells.forEach(([x, y]) => temp[x][y] = 'flipping');
+          temp[aiRow][aiCol] = 'flipping';
+          return temp;
+        });
+  
+        // update board after flipping animation
+        setTimeout(() => {
+          setBoard(result.newBoard);
+          const scores = calculateScore(result.newBoard);
+          setBlackScore(scores.black);
+          setWhiteScore(scores.white);
+          setCurrentPlayer(result.nextPlayer);
+        }, 300);
+  
+      } catch (error) {
+        if (error.name !== 'AbortError') {
+          alert("AI move failed. Please try again.");
         }
       }
     };
+  
     fetchAIMove();
-  },[gameMode,currentPlayer,board,validMoves,winner]);
+  
+
+    return () => abortController.abort();
+  }, [gameMode, currentPlayer, winner]); 
 
   const handleCellClick = (row, col) => {
     if (board[row][col] !== null || winner) return;
@@ -135,6 +136,7 @@ const Board = ({ gameMode = 'local' }) => {
       setBlackScore(scores.black);
       setWhiteScore(scores.white);
       setCurrentPlayer(result.nextPlayer);
+      console.log('Player switched to:', result.nextPlayer);
     }, 300);
   };
 
