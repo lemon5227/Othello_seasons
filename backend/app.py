@@ -2,9 +2,11 @@ from flask import Flask, jsonify, request
 from flask_socketio import SocketIO
 import numpy as np
 import random
-from threading import Lock
+import threading
 from game_logic.IA import get_ai_move_from_json
 from flask_cors import CORS
+from audio_processing.voice_recognition import take_command
+
 # Initialize Flask and WebSocket
 app = Flask(__name__)
 CORS(app)
@@ -20,7 +22,34 @@ def handle_speech_move(data):
     2. Validate if the move is legal
     3. Broadcast the move to the opponent's Raspberry Pi
     """
-    pass  # Call the speech recognition function (Handled by Joris)
+    try:
+        
+        # Start recognition in a separate thread to avoid blocking
+        def speech_thread():
+            command = take_command()
+            if command:
+                # Convert "A1" to {row: 0, col: 0} format
+                col = ord(command[0].upper()) - ord('A')
+                row = int(command[1]) - 1
+                socketio.emit("speech_response", {
+                    "success": True,
+                    "move": {"row": row, "col": col},
+                    "raw_text": command
+                })
+            else:
+                socketio.emit("speech_response", {
+                    "success": False,
+                    "message": "No valid command detected"
+                })
+        
+        threading.Thread(target=speech_thread, daemon=True).start()
+        
+    except Exception as e:
+        print(f"Error in handle_speech_move: {str(e)}")
+        socketio.emit("speech_response", {
+            "success": False,
+            "message": f"Error: {str(e)}"
+        })
 
 ### 2️⃣ Handle AI move request (if playing against AI)
 ### HTTP Route for AI Move ###
