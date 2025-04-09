@@ -14,7 +14,7 @@ socketio = SocketIO(app, cors_allowed_origins="*")
 
 
 ### 1️⃣ Handle speech input from the frontend
-@socketio.on("speech_move")
+@app.route('/speech/move', methods=['GET'])
 def handle_speech_move(data):
     """
     When the frontend sends a speech command:

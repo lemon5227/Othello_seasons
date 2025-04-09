@@ -1,7 +1,5 @@
-// src/components/Board.js
-import React, { useState, useEffect} from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
-  initializeBoard,
   getValidMoves,
   calculateScore,
   GameHandlers
@@ -9,35 +7,37 @@ import {
 import Cell from './Cell';
 import '../styles/Board.css';
 
-const Board = ({ gameMode = 'local' }) => {
-  const [board, setBoard] = useState(initializeBoard());
-  const [currentPlayer, setCurrentPlayer] = useState('black');
-  const [blackScore, setBlackScore] = useState(2);
-  const [whiteScore, setWhiteScore] = useState(2);
+const Board = ({ 
+  gameMode,
+  board,
+  setBoard,
+  currentPlayer,
+  setCurrentPlayer,
+  scores,
+  setScores
+}) => {
   const [validMoves, setValidMoves] = useState([]);
   const [winner, setWinner] = useState(null);
-  const [isFetching, setIsFetching] = useState(false);
-
+  const [isFlipping, setIsFlipping] = useState(false);
 
   useEffect(() => {
     const moves = getValidMoves(board, currentPlayer);
     setValidMoves(moves);
   
-    // 游戏结束判断逻辑
+    // judge if the game is over
     if (moves.length === 0) {
       const opponent = currentPlayer === 'black' ? 'white' : 'black';
       const opponentMoves = getValidMoves(board, opponent);
       
       if (opponentMoves.length === 0) {
-        const { black, white } = calculateScore(board);
-        setWinner(black > white ? 'Black Wins!' : 
-                 white > black ? 'White Wins!' : 'It\'s a Tie!');
+        const newScores = calculateScore(board);
+        setWinner(newScores.black > newScores.white ? 'Black Wins!' : 
+                 newScores.white > newScores.black ? 'White Wins!' : 'It\'s a Tie!');
       } else {
         setCurrentPlayer(opponent);
       }
     }
   }, [board, currentPlayer]); 
-
 
   useEffect(() => {
     const abortController = new AbortController();
@@ -51,32 +51,31 @@ const Board = ({ gameMode = 'local' }) => {
           row.map(cell => cell === 'black' ? 1 : cell === 'white' ? -1 : 0)
         );
   
-        // send POST request to AI server
+        // send the board to the AI server
         const response = await fetch("http://localhost:5000/ai/move", {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ board: aiBoard, player: -1 }),
-          signal: abortController.signal // 关键：绑定中止控制器
+          signal: abortController.signal
         });
   
-        // quit if the request was aborted
         if (abortController.signal.aborted) return;
   
-        // handle AI response
+        // handle the AI response
         const { col: aiCol, row: aiRow } = await response.json();
         const latestValidMoves = getValidMoves(board, currentPlayer);
   
-        // validate AI move
+        // check if the AI move is valid
         if (!latestValidMoves.some(([r, c]) => r === aiRow && c === aiCol)) {
           setCurrentPlayer('black');
           return;
         }
   
-        // handle AI move
+        // handle the AI move
         const result = GameHandlers[gameMode].handleMove(board, aiRow, aiCol, currentPlayer);
         if (!result) return;
   
-        // update board with flipping animation
+        // update the board with flipping animation
         setBoard(prev => {
           const temp = prev.map(r => [...r]);
           result.flippedCells.forEach(([x, y]) => temp[x][y] = 'flipping');
@@ -84,25 +83,22 @@ const Board = ({ gameMode = 'local' }) => {
           return temp;
         });
   
-        // update board after flipping animation
+        // wait for the flipping animation to finish
         setTimeout(() => {
           setBoard(result.newBoard);
-          const scores = calculateScore(result.newBoard);
-          setBlackScore(scores.black);
-          setWhiteScore(scores.white);
+          const newScores = calculateScore(result.newBoard);
+          setScores(newScores);
           setCurrentPlayer(result.nextPlayer);
         }, 300);
   
       } catch (error) {
         if (error.name !== 'AbortError') {
-          alert("AI move failed. Please try again.");
+          alert("AI server is not responding. Please try again later.");
         }
       }
     };
   
     fetchAIMove();
-  
-
     return () => abortController.abort();
   }, [gameMode, currentPlayer, winner]); 
 
@@ -112,15 +108,14 @@ const Board = ({ gameMode = 'local' }) => {
       board[row][col] !== null ||
       winner ||
       !validMoves.some(([r,c]) => r === row && c === col)
-    )return;
-
+    ) return;
     
     const handler = GameHandlers[gameMode];
     const result = handler.handleMove(board, row, col, currentPlayer);
     
     if (!result) return;
 
-    // 翻转动画处理
+    // flipping animation
     setBoard(prev => {
       const temp = prev.map(r => [...r]);
       result.flippedCells.forEach(([x, y]) => {
@@ -132,20 +127,16 @@ const Board = ({ gameMode = 'local' }) => {
 
     setTimeout(() => {
       setBoard(result.newBoard);
-      const scores = calculateScore(result.newBoard);
-      setBlackScore(scores.black);
-      setWhiteScore(scores.white);
+      const newScores = calculateScore(result.newBoard);
+      setScores(newScores);
       setCurrentPlayer(result.nextPlayer);
-      console.log('Player switched to:', result.nextPlayer);
     }, 300);
   };
 
-
-
   return (
     <div className="board-container">
-      <h2>Current Player: {currentPlayer}</h2>
-      <h3>Black: {blackScore} - White: {whiteScore}</h3>
+      <h2>currentPlayer: {currentPlayer}</h2>
+      <h3>Black: {scores.black} - White: {scores.white}</h3>
 
       <div className="column-labels">
         <div className="corner-space"></div>
@@ -185,7 +176,7 @@ const Board = ({ gameMode = 'local' }) => {
           <canvas id='fireworks'></canvas>
           <div className='winner-box'>
             <h2>{winner}</h2>
-            <button onClick={() => window.location.reload()}>Restart</button>
+            <button onClick={() => window.location.reload()}>重新开始</button>
           </div>
         </div>
       )}
