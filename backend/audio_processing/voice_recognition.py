@@ -1,6 +1,5 @@
 import speech_recognition as sr
 
-# List of valid commands
 VALID_COMMANDS = [
     "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8",
     "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8",
@@ -13,30 +12,41 @@ VALID_COMMANDS = [
 ]
 
 def take_command():
-    """Recognizes speech and returns only valid commands"""
+    """Single attempt speech recognition with English responses"""
     recognizer = sr.Recognizer()
-    while True:  # Boucle infinie jusqu'à obtenir une commande valide
+    result = {
+        "success": False,
+        "command": None,
+        "error": None
+    }
+
+    try:
         with sr.Microphone() as source:
-            print("Speak now...")
-            recognizer.pause_threshold = 1
-            try:
-                audio = recognizer.listen(source, timeout=5)
-                print("Processing...")
-                query = recognizer.recognize_google(audio, language="en-US").upper()
-                print(f"You said: {query}")
+            print("[Voice] Listening (5s timeout)...")
+            audio = recognizer.listen(source, timeout=5)
+            
+        query = recognizer.recognize_google(audio, language="en-US").upper()
+        print(f"[Voice] Raw recognition: {query}")
 
-                if query in VALID_COMMANDS:
-                    return query
-                else:
-                    print("Invalid command. Please try again.")
+        if query in VALID_COMMANDS:
+            result["success"] = True
+            result["command"] = query
+            print(f"[Voice] Valid command: {query}")
+        else:
+            result["error"] = f"Invalid command: {query}"
+            print(f"[Voice] {result['error']}")
 
-            except sr.UnknownValueError:
-                print("I didn't understand, please repeat.")
-            except sr.RequestError:
-                print("Connection error. Please check your internet.")
-                return None
+    except sr.WaitTimeoutError:
+        result["error"] = "No speech detected"
+        print("[Voice] Timeout: No speech input")
+    except sr.UnknownValueError:
+        result["error"] = "Unrecognized speech"
+        print("[Voice] Error: Audio not understood")
+    except sr.RequestError as e:
+        result["error"] = f"API error: {str(e)}"
+        print(f"[Voice] Service failure: {str(e)}")
+    except Exception as e:
+        result["error"] = f"System error: {str(e)}"
+        print(f"[Voice] Critical error: {str(e)}")
 
-# Run the speech recognition function
-command = take_command()
-if command:
-    print(f"Recognized Command: {command}")
+    return result

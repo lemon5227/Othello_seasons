@@ -12,44 +12,34 @@ app = Flask(__name__)
 CORS(app)
 socketio = SocketIO(app, cors_allowed_origins="*")
 
-
 ### 1️⃣ Handle speech input from the frontend
-@app.route('/speech/move', methods=['GET'])
-def handle_speech_move(data):
-    """
-    When the frontend sends a speech command:
-    1. Process the received speech data
-    2. Validate if the move is legal
-    3. Broadcast the move to the opponent's Raspberry Pi
-    """
-    try:
-        
-        # Start recognition in a separate thread to avoid blocking
-        def speech_thread():
-            command = take_command()
-            if command:
-                # Convert "A1" to {row: 0, col: 0} format
-                col = ord(command[0].upper()) - ord('A')
-                row = int(command[1]) - 1
-                socketio.emit("speech_response", {
-                    "success": True,
-                    "move": {"row": row, "col": col},
-                    "raw_text": command
-                })
-            else:
-                socketio.emit("speech_response", {
-                    "success": False,
-                    "message": "No valid command detected"
-                })
-        
-        threading.Thread(target=speech_thread, daemon=True).start()
-        
-    except Exception as e:
-        print(f"Error in handle_speech_move: {str(e)}")
-        socketio.emit("speech_response", {
-            "success": False,
-            "message": f"Error: {str(e)}"
-        })
+@app.route('/speech/move', methods=['POST'])
+def handle_speech_request():
+    """Handle voice command recognition request"""
+    result = take_command()
+    
+    if result["success"]:
+        try:
+            # Parse command like "A3" to (row, col)
+            col = ord(result["command"][0].upper()) - ord('A')
+            row = int(result["command"][1]) - 1
+            return jsonify({
+                "valid": True,
+                "position": {"row": row, "col": col},
+                "raw": result["command"]
+            })
+        except Exception as e:
+            return jsonify({
+                "valid": False,
+                "error": f"Coordinate conversion failed: {str(e)}"
+            }),400
+    else:
+        return jsonify({
+            "valid": False,
+            "error": result["error"]
+        }),400
+
+
 
 ### 2️⃣ Handle AI move request (if playing against AI)
 ### HTTP Route for AI Move ###

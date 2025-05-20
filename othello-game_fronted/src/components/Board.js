@@ -56,7 +56,7 @@ const Board = ({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ board: aiBoard, player: -1 }),
-          signal: abortController.signal
+          signal: abortController.signal                                                                                  
         });
   
         if (abortController.signal.aborted) return;

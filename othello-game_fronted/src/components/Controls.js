@@ -24,15 +24,28 @@ const Controls = ({
     
     try {
       // 这里应该是实际的语音识别请求
-      const response = await fetch('http://localhost:5000/recognize', {
+      const response = await fetch('http://localhost:5000/speech/move', {
         method: 'POST'
       });
-      const { command } = await response.json();
-      
-      // 坐标转换逻辑
-      const col = command.charCodeAt(0) - 65;
-      const row = parseInt(command[1]) - 1;
+      if (!response.ok) {
+        throw new Error('Request failed(${response.status})');
+      }
 
+      const data = await response.json();
+      
+      // parse the command
+      //  return jsonify({
+      //          "valid": True,
+      //          "position": {"row": row, "col": col},
+      //          "raw": result["command"]
+      //      })
+
+      const { valid, position } = data;
+      if (!valid) {
+        throw new Error('Invalid move');
+      }
+      const { row, col } = position;
+      
       if (isValidMove(row, col)) {
         applyMove(row, col);
       }
