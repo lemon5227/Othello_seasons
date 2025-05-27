@@ -134,6 +134,27 @@ def play_othello():
     print(f"Final score: X={count_x}, O={count_o}")
     print("Winner: " + ("X" if count_x > count_o else "O" if count_o > count_x else "Tie"))
 
+
+def get_ai_move_ML_from_json(data):
+    """
+    data: {
+        "board": [list of 8 lists],
+        "player": -1 or 1
+    }
+    Returns: (row, col) tuple or None
+    """
+    board_list = data["board"]
+    player = 'O' if data["player"] == -1 else 'X'
+
+    board = np.array([
+        ["." if cell == 0 else "O" if cell == -1 else "X" for cell in row]
+        for row in board_list
+    ], dtype=str)
+
+    model = load_model()
+    return ai_move(board, player, model)
+
+    
 if __name__ == "__main__":
     try:
         load_model()
