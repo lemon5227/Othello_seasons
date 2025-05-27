@@ -156,9 +156,16 @@ def get_ai_move_ML_from_json(data):
 
     
 if __name__ == "__main__":
-    try:
-        load_model()
-    except FileNotFoundError:
-        print("Training initial model...")
+    from os.path import exists
+
+    # Si pas de modèle mais des données, on entraîne automatiquement
+    if not exists("othello_model.pkl") and exists("training_data.npy"):
+        print("🔁 Aucun modèle trouvé. Entraînement automatique en cours...")
         train_model_from_saved_data()
+
+    # Si aucun fichier de données, on le crée vide pour éviter l'erreur
+    if not exists("training_data.npy"):
+        print("📂 Aucun fichier de données trouvé. Création d'un fichier vide.")
+        np.save("training_data.npy", [])
+
     play_othello()
