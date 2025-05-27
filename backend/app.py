@@ -4,6 +4,7 @@ import numpy as np
 import random
 import threading
 from game_logic.IA import get_ai_move_from_json
+from game_logic.IA_ML import get_ai_move_ML_from_json
 from flask_cors import CORS
 from audio_processing.voice_recognition import take_command
 
@@ -52,7 +53,7 @@ def handle_ai_move_http():
         return jsonify({"message": "CORS preflight passed"}), 200
     data = request.json  # Get JSON data from POST request
     #print(data)    
-    move = get_ai_move_from_json(data)
+    move = get_ai_move_ML_from_json(data)
     if move:
         row, col = move
         #print(f"AI plays {chr(col + ord('A'))}{row + 1}")
