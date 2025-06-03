@@ -31,6 +31,7 @@ function App() {
       socket.emit('send_reset');
     }
   };
+  
 
   // 模式选择后自动初始化
   useEffect(() => {
@@ -112,7 +113,8 @@ function App() {
 
   return (
     <div className={`App season-${season}`}>
-      <h1>Othello Game</h1>
+      <img src="logo_othello.png" alt="Logo Othello" class="logo"></img>
+      <h1>Nature's Othello</h1>
 
       {/* Sélecteur de saison moderne */}
       <div className="season-select">

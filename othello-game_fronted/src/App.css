@@ -27,7 +27,7 @@ h1 {
   font-weight: 800;
   letter-spacing: 2px;
   margin-top: 32px;
-  margin-bottom: 12px;
+  margin-bottom: 40px;
   text-shadow: 0 2px 16px rgba(0,0,0,0.13);
   display: flex;
   align-items: center;
@@ -35,14 +35,14 @@ h1 {
   justify-content: center;
   animation: fadeInUp 0.8s;
 }
-h1::before {
-  content: '';
-  display: inline-block;
-  width: 48px;
-  height: 48px;
-  background: url('./assets/logo192.png') center/contain no-repeat;
-  vertical-align: middle;
-  margin-right: 8px;
+
+
+.logo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 124px;
+  height: auto;
 }
 
 button {
@@ -312,4 +312,3 @@ button:hover, .role-selection button:hover, .selected {
     font-size: 1rem;
   }
 }
-
