@@ -18,7 +18,8 @@ function App() {
   const [peerIP, setPeerIP] = useState('');
   const [role, setRole] = useState('client');
   const [season, setSeason] = useState('summer');
-  const [serverStatus, setServerStatus] = useState('not_started'); // 'not_started', 'starting', 'listening'
+  const [serverStatus, setServerStatus] = useState('not_started'); // 'not_started', 'starting', 'listening', 'connected'
+  const [connectionStatus, setConnectionStatus] = useState('disconnected'); // 'disconnected', 'connecting', 'connected'
 
   // 重置游戏功能
   const resetGame = () => {
@@ -43,11 +44,10 @@ function App() {
       socket.emit('send_reset');
     }
   };
-  
 
   // 启动服务器监听
   const startServer = () => {
-    if (socket) {
+    if (socket && role === 'server') {
       setServerStatus('starting');
       socket.emit('start_server');
       
@@ -56,11 +56,29 @@ function App() {
     }
   };
 
+  const handleConnectionEstablished = (data) => {
+    console.log('Connection established with server:', data.server_ip);
+    setShowOnlineSetup(false);
+    const newBoard = initializeBoard();
+    setBoard(newBoard);
+    
+    // 根据角色设置玩家颜色
+    if (role === 'server') {
+      setCurrentPlayer('black'); // 服务器为黑子
+    } else {
+      setCurrentPlayer('white'); // 客户端为白子
+    }
+    
+    setScores({ black: 2, white: 2 });
+    setConnectionStatus('connected');
+  };
+
   // 模式选择后自动初始化
   useEffect(() => {
     if (gameMode) {
       if (gameMode === 'online') {
         setShowOnlineSetup(true);
+        setConnectionStatus('disconnected');
         
         const newSocket = io(`${BASE_URL}`, {
           transports: ['websocket'],
@@ -82,6 +100,7 @@ function App() {
         newSocket.on('server_error', (data) => {
           alert(`Server start failed: ${data.message}`);
           setServerStatus('not_started');
+          setConnectionStatus('disconnected');
         });
 
         newSocket.on('client_connected', (data) => {
@@ -94,28 +113,16 @@ function App() {
           }
         });
 
-        newSocket.on('connection_established', (data) => {
-          console.log('Connected to server:', data.server_ip);
-          setShowOnlineSetup(false);
-          const newBoard = initializeBoard();
-          setBoard(newBoard);
-          
-          // 根据角色设置玩家颜色
-          if (role === 'server') {
-            setCurrentPlayer('black'); // 服务器为黑子
-          } else {
-            setCurrentPlayer('white'); // 客户端为白子
-          }
-          
-          setScores({ black: 2, white: 2 });
-        });
+        newSocket.on('connection_established', handleConnectionEstablished);
         
         newSocket.on('connection_failed', (data) => {
-          alert(data.message);
+          alert(`Connection failed: ${data.message}`);
+          setConnectionStatus('disconnected');
         });
         
         newSocket.on('connection_error', (data) => {
-          alert(data.message);
+          alert(`Connection error: ${data.message}`);
+          setConnectionStatus('disconnected');
         });
         
         newSocket.on('opponent_move', (data) => {
@@ -143,7 +150,7 @@ function App() {
         setShowOnlineSetup(false); // 确保不显示在线设置
       }
     }
-  }, [gameMode]);
+  }, [gameMode, role]);
 
   // 开始在线游戏
   const startOnlineGame = () => {
@@ -154,14 +161,14 @@ function App() {
       }
       
       if (role === 'client') {
-        // 客户端设置为白子，非当前回合
-        setCurrentPlayer('white');
-        socket.emit('connect_to_server', {
-          server_ip: peerIP
+        setConnectionStatus('connecting');
+        socket.emit('set_game_session', {
+          role: role,
+          opponent_ip: peerIP
         });
-      } else {
-        // 服务器模式已经在后端启动监听
-        // 等待客户端连接
+      } else if (role === 'server') {
+        // 服务器模式启动服务器
+        startServer();
       }
     }
   };
@@ -179,6 +186,7 @@ function App() {
     setShowOnlineSetup(false);
     setPeerIP('');
     setServerStatus('not_started');
+    setConnectionStatus('disconnected');
   };
 
   // 返回模式选择
@@ -193,6 +201,7 @@ function App() {
     setShowOnlineSetup(false);
     setPeerIP('');
     setServerStatus('not_started');
+    setConnectionStatus('disconnected');
     setGameMode(null);
     resetGame();
   };
@@ -212,96 +221,107 @@ function App() {
     }
   };
 
+  // 渲染在线设置UI
+  const renderOnlineSetup = () => (
+    <div className="online-setup">
+      <h2>Online Game Setup</h2>
+      
+      <div className="ip-info">
+        <label>Your IP: <strong>{localIP}</strong></label>
+      </div>
+      
+      {role === 'client' && (
+        <div className="server-input">
+          <label>Server IP Address:</label>
+          <input 
+            type="text"
+            value={peerIP}
+            onChange={(e) => setPeerIP(e.target.value)}
+            placeholder="Enter server IP"
+          />
+        </div>
+      )}
+      
+      <div className="role-selection">
+        <h3>Select your role:</h3>
+        <div className="role-buttons">
+          <button 
+            className={`role-btn ${role === 'server' ? 'selected' : ''}`}
+            onClick={() => setRole('server')}
+          >
+            Server
+          </button>
+          <button 
+            className={`role-btn ${role === 'client' ? 'selected' : ''}`}
+            onClick={() => setRole('client')}
+          >
+            Client
+          </button>
+        </div>
+      </div>
+      
+      {role === 'server' && (
+        <div className="server-controls">
+          <button 
+            className="server-button"
+            onClick={startServer}
+            disabled={serverStatus !== 'not_started'}
+          >
+            Start Server
+          </button>
+          <div className="server-status">
+            {renderServerStatus()}
+          </div>
+        </div>
+      )}
+      
+      {role === 'server' ? (
+        <div className="connection-status">
+          {serverStatus === 'listening' && (
+            <p className="waiting-message">Waiting for client connection...</p>
+          )}
+        </div>
+      ) : (
+        <button 
+          className="connect-button"
+          onClick={startOnlineGame}
+          disabled={!peerIP || connectionStatus === 'connecting'}
+        >
+          {connectionStatus === 'connecting' ? 'Connecting...' : 'Connect to Server'}
+        </button>
+      )}
+      
+      <button className="cancel-button" onClick={handleCancelOnline}>
+        Cancel
+      </button>
+    </div>
+  );
+
   return (
     <div className={`App season-${season}`}>
-      <img src="logo_othello.png" alt="Logo Othello" class="logo"></img>
-      <h1>Nature's Othello</h1>
+      <div className="logo-container">
+        <img src="logo_othello.png" alt="Logo Othello" className="logo"></img>
+      </div>
+      <h1 className="game-title">Nature's Othello</h1>
 
       <div className="season-select">
-        <label style={{ fontWeight: 'bold' }}>Saison :</label>
-        <select value={season} onChange={e => setSeason(e.target.value)}>
-          <option value="summer">☀️ Été</option>
-          <option value="autumn">🍂 Automne</option>
-          <option value="winter">❄️ Hiver</option>
-          <option value="spring">🌸 Printemps</option>
+        <label style={{ fontWeight: 'bold' }}>Season:</label>
+        <select 
+          value={season} 
+          onChange={e => setSeason(e.target.value)}
+          className="season-dropdown"
+        >
+          <option value="summer">☀️ Summer</option>
+          <option value="autumn">🍂 Autumn</option>
+          <option value="winter">❄️ Winter</option>
+          <option value="spring">🌸 Spring</option>
         </select>
       </div>
 
       {!gameMode ? (
         <GameMode onSelectMode={setGameMode} />
       ) : showOnlineSetup ? (
-        <div className="online-setup">
-          <h2>Online Game Setup</h2>
-          
-          <div className="ip-info">
-            <label>Your IP: <strong>{localIP}</strong></label>
-          </div>
-          
-          {role === 'client' && (
-            <div>
-              <label>Server IP Address:</label>
-              <input 
-                type="text"
-                value={peerIP}
-                onChange={(e) => setPeerIP(e.target.value)}
-                placeholder="Enter server IP"
-              />
-            </div>
-          )}
-          
-          <div className="role-selection">
-            <h3>Select your role:</h3>
-            <div className="role-buttons">
-              <button 
-                className={`role-btn ${role === 'server' ? 'selected' : ''}`}
-                onClick={() => setRole('server')}
-              >
-                Server
-              </button>
-              <button 
-                className={`role-btn ${role === 'client' ? 'selected' : ''}`}
-                onClick={() => setRole('client')}
-              >
-                Client
-              </button>
-            </div>
-          </div>
-          
-          {role === 'server' && (
-            <div className="server-controls">
-              <button 
-                className="server-button"
-                onClick={startServer}
-                disabled={serverStatus !== 'not_started'}
-              >
-                Start Server
-              </button>
-              <div className="server-status">
-                {renderServerStatus()}
-              </div>
-            </div>
-          )}
-          
-          {role === 'server' ? (
-            <div className="connection-status">
-              {serverStatus === 'listening' && (
-                <p>Waiting for client connection...</p>
-              )}
-            </div>
-          ) : (
-            <button 
-              className="connect-button"
-              onClick={startOnlineGame}
-              disabled={role === 'server' || !peerIP}
-            >
-              Connect to Server
-            </button>
-          )}
-          
-          <button className="cancel-button" onClick={handleCancelOnline}>
-            Cancel
-          </button>
-        </div>
+        renderOnlineSetup()
       ) : (
         <>
           <button className="back-button" onClick={handleBackToMode}>

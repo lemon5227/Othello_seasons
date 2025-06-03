@@ -301,6 +301,7 @@ def handle_stop_server():
     print("Received stop server command")
     stop_tcp_server()
 
+# 添加缺失的关键事件处理器
 @socketio.on('set_game_session')
 def handle_set_game_session(data):
     """设置游戏会话（角色和对手）"""
@@ -344,7 +345,8 @@ def handle_set_game_session(data):
                 # 通知前端用户是黑棋
                 socketio.emit('set_player_color', {'color': 'black'}, room=sid)
             
-            socketio.emit('connection_established', {'opponent_ip': opponent_ip}, room=sid)
+            socketio.emit('connection_established', {'server_ip': opponent_ip}, room=sid)
+            print(f"Connection established: {sid} -> {opponent_ip}")
         else:
             socketio.emit('connection_failed', {
                 'message': f"Failed to connect to opponent {opponent_ip}, please verify IP address"
@@ -379,7 +381,8 @@ def handle_accept_connection(data):
             # 通知前端用户是黑棋
             socketio.emit('set_player_color', {'color': 'black'}, room=sid)
             
-            socketio.emit('connection_established', {'opponent_ip': opponent_ip}, room=sid)
+            socketio.emit('connection_established', {'server_ip': get_local_ip()}, room=sid)
+            print(f"Client connection accepted: {sid} -> {opponent_ip}")
         else:
             socketio.emit('connection_failed', {
                 'message': f"Failed to accept connection from {opponent_ip}"
@@ -465,6 +468,13 @@ def handle_send_game_over(data):
     except Exception as e:
         print(f"Error sending game over: {str(e)}")
 
+@socketio.on('send_reset')
+def handle_send_reset(data):
+    """处理重置游戏请求"""
+    sid = request.sid
+    print(f"Received reset game request from {sid}")
+    socketio.emit('opponent_reset', {}, room=sid)
+
 @socketio.on('send_resign')
 def handle_send_resign():
     """处理认输"""
@@ -494,5 +504,5 @@ def handle_send_resign():
 
 # ======= Start the Server =======
 if __name__ == "__main__":
-    print(f"Othello server started at {get_local_ip()}:5001")
+    print(f"Othello server started at {get_local_ip()}:5000")
     socketio.run(app, host="0.0.0.0", port=5001, debug=True, allow_unsafe_werkzeug=True)
