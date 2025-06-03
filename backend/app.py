@@ -427,6 +427,13 @@ def handle_send_move(data):
     except Exception as e:
         print(f"Error sending move: {str(e)}")
 
+@socketio.on('game_started')
+def handle_game_started(data):
+    """处理游戏开始通知"""
+    sid = request.sid
+    print(f"Game started with player: {data['player']}")
+    socketio.emit('game_started', data, room=sid)
+
 @socketio.on('send_game_over')
 def handle_send_game_over(data):
     """处理游戏结束"""
@@ -487,5 +494,5 @@ def handle_send_resign():
 
 # ======= Start the Server =======
 if __name__ == "__main__":
-    print(f"Othello server started at {get_local_ip()}:5000")
-    socketio.run(app, host="0.0.0.0", port=5000, debug=True, allow_unsafe_werkzeug=True)
+    print(f"Othello server started at {get_local_ip()}:5001")
+    socketio.run(app, host="0.0.0.0", port=5001, debug=True, allow_unsafe_werkzeug=True)

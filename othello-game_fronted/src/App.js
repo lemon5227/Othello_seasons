@@ -24,7 +24,19 @@ function App() {
   const resetGame = () => {
     const newBoard = initializeBoard();
     setBoard(newBoard);
-    setCurrentPlayer('black');
+    
+    // 在线模式：根据角色设置当前玩家
+    if (gameMode === 'online') {
+      if (role === 'server') {
+        setCurrentPlayer('black');
+      } else {
+        setCurrentPlayer('white');
+      }
+    } else {
+      // 本地模式，黑子先行
+      setCurrentPlayer('black');
+    }
+    
     setScores({ black: 2, white: 2 });
     
     if (gameMode === 'online' && socket) {
@@ -38,6 +50,9 @@ function App() {
     if (socket) {
       setServerStatus('starting');
       socket.emit('start_server');
+      
+      // 预设置服务器为黑子先手
+      setCurrentPlayer('black');
     }
   };
 
@@ -72,6 +87,11 @@ function App() {
         newSocket.on('client_connected', (data) => {
           console.log('Client connected:', data.client_ip);
           setServerStatus('connected');
+          
+          // 设置黑子先手
+          if (role === 'server') {
+            setCurrentPlayer('black');
+          }
         });
 
         newSocket.on('connection_established', (data) => {
@@ -79,11 +99,14 @@ function App() {
           setShowOnlineSetup(false);
           const newBoard = initializeBoard();
           setBoard(newBoard);
+          
+          // 根据角色设置玩家颜色
           if (role === 'server') {
-            setCurrentPlayer('black');
+            setCurrentPlayer('black'); // 服务器为黑子
           } else {
-            setCurrentPlayer('white');
+            setCurrentPlayer('white'); // 客户端为白子
           }
+          
           setScores({ black: 2, white: 2 });
         });
         
@@ -102,6 +125,10 @@ function App() {
         newSocket.on('opponent_reset', (data) => {
           console.log('Opponent reset the game');
           resetGame();
+        });
+        
+        newSocket.on('game_started', (data) => {
+          console.log('Game started with player:', data.player);
         });
         
         return () => {
@@ -127,6 +154,8 @@ function App() {
       }
       
       if (role === 'client') {
+        // 客户端设置为白子，非当前回合
+        setCurrentPlayer('white');
         socket.emit('connect_to_server', {
           server_ip: peerIP
         });

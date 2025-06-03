@@ -79,13 +79,14 @@ const Board = ({
     };
   }, [board, gameMode, socket, setBoard, setScores, setCurrentPlayer]);
 
-  // 确定回合
+  // 确定回合 - 确保服务器端作为黑子先手
   useEffect(() => {
     if (gameMode === 'online') {
-      const isServer = role === 'server';
-      const isBlackAndServer = (currentPlayer === 'black' && isServer);
-      const isWhiteAndClient = (currentPlayer === 'white' && !isServer);
-      setIsMyTurn(isBlackAndServer || isWhiteAndClient);
+      // 角色与回合的明确映射
+      const isServerTurn = role === 'server' && currentPlayer === 'black';
+      const isClientTurn = role === 'client' && currentPlayer === 'white';
+      
+      setIsMyTurn(isServerTurn || isClientTurn);
     }
   }, [gameMode, role, currentPlayer]);
 
@@ -196,7 +197,11 @@ const Board = ({
         col: col,
         player: currentPlayer
       });
-      setIsMyTurn(false); // 切换到对手回合
+      
+      // 服务器发送第一步后通知游戏开始
+      if (role === 'server' && currentPlayer === 'black') {
+        socket.emit('game_started', { player: 'black' });
+      }
     }
 
     // 设置翻转动画
