@@ -31,6 +31,7 @@ function App() {
       socket.emit('send_reset');
     }
   };
+  
 
   // 启动服务器监听
   const startServer = () => {
@@ -184,7 +185,8 @@ function App() {
 
   return (
     <div className={`App season-${season}`}>
-      <h1>Othello Game</h1>
+      <img src="logo_othello.png" alt="Logo Othello" class="logo"></img>
+      <h1>Nature's Othello</h1>
 
       <div className="season-select">
         <label style={{ fontWeight: 'bold' }}>Saison :</label>
