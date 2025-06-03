@@ -48,13 +48,19 @@ function App() {
         newSocket.on('local_ip', (data) => {
           setLocalIP(data.ip);
         });
+
+
         
         newSocket.on('connection_established', (data) => {
           console.log('Connected to opponent:', data.opponent_ip);
           setShowOnlineSetup(false);
           const newBoard = initializeBoard();
           setBoard(newBoard);
-          setCurrentPlayer('black');
+          if (role === 'server') {
+            setCurrentPlayer('black');
+          }else {
+            setCurrentPlayer('white');
+          }
           setScores({ black: 2, white: 2 });
         });
         
@@ -94,6 +100,12 @@ function App() {
         role: role,
         opponent_ip: peerIP
       });
+
+      if(role === 'server') {
+        setCurrentPlayer('black');
+      }else {
+        setCurrentPlayer('white');
+      }
     }
   };
 
@@ -158,6 +170,9 @@ function App() {
             setCurrentPlayer={setCurrentPlayer}
             scores={scores}
             setScores={setScores}
+            socket={socket}
+            peerIP={peerIP}
+            role={role}
           />
           
           {/* 保留Controls组件，包含语音识别和重置按钮 */}
