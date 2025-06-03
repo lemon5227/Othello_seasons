@@ -4,21 +4,44 @@ PORT = 4321
 BUFFER_SIZE = 1024
 
 def ask_role():
-    role = input("enter 'server' or 'client'").strip()
+    role = input("enter 'server' or 'client': ").strip().lower()
+    while role not in ["server", "client"]:
+        print("invalid, enter 'server' or 'client'")
+        role = input("enter 'server' or 'client': ").strip().lower()
     return role
 
-def start_connection(our_ip, opponent_ip, role):
+#get local ip of the server
+def get_server_ip():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        # Doesn't have to be reachable
+        s.connect(('10.255.255.255', 1))
+        server_IP = s.getsockname()[0]
+    except Exception:
+        server_IP = '127.0.0.1'
+    finally:
+        s.close()
+    return server_IP
+
+
+
+
+def start_connection(role):
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     
     if role == "server":
-        s.bind((our_ip, PORT))
+        server_ip = get_server_ip()
+        print(f"[SERVER] server IP address is: {server_ip}")
+
+        s.bind((server_ip, PORT))
         s.listen(1)
 
         conn, addr = s.accept()
         print ("Connection address:", addr)
         return conn
     elif role == "client":
-        s.connect((opponent_ip, PORT))
+        server_ip = input("enter the server's IP address: ").strip()
+        s.connect((server_ip, PORT))
         print("[CLIENT] connected to the server")
         return s
     else:
