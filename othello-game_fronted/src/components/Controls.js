@@ -23,7 +23,6 @@ const Controls = ({
     setError(null);
     
     try {
-      // 这里应该是实际的语音识别请求
       const response = await fetch('http://localhost:5000/speech/move', {
         method: 'POST'
       });

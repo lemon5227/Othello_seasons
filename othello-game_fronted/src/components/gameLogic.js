@@ -137,6 +137,15 @@ export const GameHandlers = {
     }
   },
   online: {
-    handleMove: async () => { /* 保留接口 */ }
+    handleMove: (board, row, col, currentPlayer) => {
+      const moveResult = makeMove(board, row, col, currentPlayer);
+      if (!moveResult) return null;
+
+      return {
+        newBoard: moveResult.newBoard,
+        nextPlayer: currentPlayer === 'black' ? 'white' : 'black',
+        flippedCells: moveResult.flippedCells
+      };
+    }
   }
 };
