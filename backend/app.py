@@ -284,4 +284,4 @@ def handle_send_reset(data):
 # === 4️⃣ Start the Flask WebSocket server ===
 if __name__ == "__main__":
     print(f"Server started, local IP: {get_local_ip()}")
-    socketio.run(app, host="0.0.0.0", port=5000, debug=True)
+    socketio.run(app, host="0.0.0.0", port=5001, debug=True)
