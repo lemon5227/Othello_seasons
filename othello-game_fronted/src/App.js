@@ -17,6 +17,7 @@ function App() {
   const [localIP, setLocalIP] = useState('');
   const [peerIP, setPeerIP] = useState('');
   const [role, setRole] = useState('client');
+  const [season, setSeason] = useState('summer'); // Ajoute l'état saison
 
   // 重置功能
   const resetGame = () => {
@@ -110,8 +111,19 @@ function App() {
   };
 
   return (
-    <div className="App">
+    <div className={`App season-${season}`}>
       <h1>Othello Game</h1>
+
+      {/* Sélecteur de saison moderne */}
+      <div className="season-select">
+        <label style={{ fontWeight: 'bold' }}>Saison :</label>
+        <select value={season} onChange={e => setSeason(e.target.value)}>
+          <option value="summer">☀️ Été</option>
+          <option value="autumn">🍂 Automne</option>
+          <option value="winter">❄️ Hiver</option>
+          <option value="spring">🌸 Printemps</option>
+        </select>
+      </div>
 
       {!gameMode ? (
         <GameMode onSelectMode={setGameMode} />
