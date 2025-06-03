@@ -82,7 +82,7 @@ def connect_to_opponent(role, opponent_ip):
     print(f"Connecting to opponent: role={role}, IP={opponent_ip}")
     try:
         # Establish connection using TCP module
-        conn = start_connection(get_local_ip(), opponent_ip, role)
+        conn = start_connection(role, opponent_ip)
         if conn:
             tcp_connections[opponent_ip] = conn
             print(f"Successfully connected to opponent {opponent_ip}")
