@@ -6,6 +6,7 @@ import {
   makeMove,
   calculateScore 
 } from './gameLogic';
+import { BASE_URL } from '../config';
 
 const Controls = ({ 
   board,
@@ -23,7 +24,7 @@ const Controls = ({
     setError(null);
     
     try {
-      const response = await fetch('http://localhost:5000/speech/move', {
+      const response = await fetch(`${BASE_URL}/speech/move`, {
         method: 'POST'
       });
       if (!response.ok) {

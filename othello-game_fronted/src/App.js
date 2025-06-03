@@ -5,6 +5,7 @@ import GameMode from "./components/GameMode";
 import { initializeBoard } from "./components/gameLogic";
 import "./App.css";
 import io from 'socket.io-client';
+import { BASE_URL } from './config';
 
 function App() {
   const [gameMode, setGameMode] = useState(null);
@@ -37,7 +38,7 @@ function App() {
         setShowOnlineSetup(true);
         
         // 初始化Socket连接
-        const newSocket = io('http://localhost:5000', {
+        const newSocket = io(`${BASE_URL}`, {
           transports: ['websocket'],
           reconnection: true,
         });
