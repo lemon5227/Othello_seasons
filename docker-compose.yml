@@ -1,0 +1,37 @@
+version: '3.8'
+networks:
+  othello_network:
+    driver: bridge
+
+services:
+  othello1_backend:
+    build: ./backend
+    networks:
+      othello_network:
+    ports:
+      - "5000:5000"
+
+  othello1_frontend:
+    build: ./othello-game_fronted
+    networks:
+      othello_network:
+    ports:
+      - "3000:3000"
+    depends_on:
+      - othello1_backend
+
+  othello2_backend:
+    build: ./backend
+    networks:
+      othello_network:
+    ports:
+      - "5001:5000"
+
+  othello2_frontend:
+    build: ./othello-game_fronted
+    networks:
+      othello_network:
+    ports:
+      - "3001:3000"
+    depends_on:
+      - othello2_backend

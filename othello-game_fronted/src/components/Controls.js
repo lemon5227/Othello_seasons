@@ -1,11 +1,6 @@
-// src/components/Controls.js
 import { FaMicrophone } from 'react-icons/fa';
 import React, { useState } from 'react';
-import { 
-  getValidMoves,
-  makeMove,
-  calculateScore 
-} from './gameLogic';
+import { GameHandlers } from './gameLogic';
 import { BASE_URL } from '../config';
 
 const Controls = ({ 
@@ -13,8 +8,9 @@ const Controls = ({
   currentPlayer,
   setBoard,
   setScores,
-  setCurrentPlayer, 
-  onReset 
+  setCurrentPlayer,
+  onReset,
+  gameMode // 添加gameMode属性
 }) => {
   const [isListening, setIsListening] = useState(false);
   const [error, setError] = useState(null);  
@@ -27,47 +23,59 @@ const Controls = ({
       const response = await fetch(`${BASE_URL}/speech/move`, {
         method: 'POST'
       });
+      
       if (!response.ok) {
-        throw new Error('Request failed(${response.status})');
+        throw new Error(`Request failed (${response.status})`);
       }
 
       const data = await response.json();
       
-      // parse the command
-      //  return jsonify({
-      //          "valid": True,
-      //          "position": {"row": row, "col": col},
-      //          "raw": result["command"]
-      //      })
-
-      const { valid, position } = data;
-      if (!valid) {
-        throw new Error('Invalid move');
+      if (!data.valid) {
+        throw new Error('Invalid move command');
       }
-      const { row, col } = position;
       
-      if (isValidMove(row, col)) {
-        applyMove(row, col);
+      const { row, col } = data.position;
+      
+      // 检查移动是否有效
+      const validMoves = GameHandlers[gameMode].handleMove(board, row, col, currentPlayer);
+      if (!validMoves) {
+        throw new Error('Invalid move for current position');
       }
+      
+      // 应用移动
+      const result = GameHandlers[gameMode].handleMove(board, row, col, currentPlayer);
+      if (!result) return;
+      
+      // 设置翻转动画
+      setBoard(prev => {
+        const temp = prev.map(r => [...r]);
+        result.flippedCells.forEach(([x, y]) => {
+          temp[x][y] = 'flipping';
+        });
+        temp[row][col] = 'flipping';
+        return temp;
+      });
+      
+      setTimeout(() => {
+        setBoard(result.newBoard);
+        setScores(calculateScore(result.newBoard));
+        setCurrentPlayer(result.nextPlayer);
+      }, 300);
+      
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Voice command failed');
     } finally {
       setIsListening(false);
     }
   };
-
-  const isValidMove = (row, col) => {
-    const validMoves = getValidMoves(board, currentPlayer);
-    return validMoves.some(([r, c]) => r === row && c === col);
-  };
-
-  const applyMove = (row, col) => {
-    const result = makeMove(board, row, col, currentPlayer);
-    if (result) {
-      setBoard(result.newBoard);
-      setScores(calculateScore(result.newBoard));
-      setCurrentPlayer(currentPlayer === 'black' ? 'white' : 'black');
-    }
+  
+  const calculateScore = (board) => {
+    let black = 0, white = 0;
+    board.forEach(row => row.forEach(cell => {
+      if (cell === 'black' || cell === 'flipping-black') black++;
+      if (cell === 'white' || cell === 'flipping-white') white++;
+    }));
+    return { black, white };
   };
 
   return (
@@ -77,17 +85,16 @@ const Controls = ({
       </button>
       
       <button
-        className={` ${isListening ? 'listening' : ''}`}
+        className={`voice-control ${isListening ? 'listening' : ''}`}
         onClick={handleVoiceCommand}  
         disabled={isListening}
-        
       >
-          <FaMicrophone style={{ 
-            width: 20, 
-            height: 20, 
-            marginRight: 8,
-            color: isListening ? '#ff0000' : '#fff' 
-          }}/>
+        <FaMicrophone style={{ 
+          width: 20, 
+          height: 20, 
+          marginRight: 8,
+          color: isListening ? '#ff0000' : '#fff' 
+        }}/>
         {isListening ? 'Listening...' : 'Voice Move'}
       </button>
       

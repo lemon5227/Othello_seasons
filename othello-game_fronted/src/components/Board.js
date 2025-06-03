@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { 
   getValidMoves,
   calculateScore,
@@ -6,6 +6,7 @@ import {
 } from './gameLogic';
 import Cell from './Cell';
 import '../styles/Board.css';
+import { BASE_URL } from '../config';
 
 const Board = ({ 
   gameMode,
@@ -21,15 +22,15 @@ const Board = ({
 }) => {
   const [validMoves, setValidMoves] = useState([]);
   const [winner, setWinner] = useState(null);
-  const [isFlipping, setIsFlipping] = useState(false);
-  const [isMyTurn, setIsMyTurn] = useState(true); // Track if it's player's turn (online mode)
+  const [isMyTurn, setIsMyTurn] = useState(true);
+  const [aiMoveRequested, setAiMoveRequested] = useState(false);
+  const aiProcessing = useRef(false);
 
-  // Effect to update valid moves and check game status
+  // 更新有效移动和检查游戏状态
   useEffect(() => {
     const moves = getValidMoves(board, currentPlayer);
     setValidMoves(moves);
   
-    // Check if the game has ended
     if (moves.length === 0) {
       const opponent = currentPlayer === 'black' ? 'white' : 'black';
       const opponentMoves = getValidMoves(board, opponent);
@@ -44,18 +45,16 @@ const Board = ({
     }
   }, [board, currentPlayer]); 
 
-  // Effect to handle opponent moves in online mode
+  // 处理对手移动
   useEffect(() => {
     if (gameMode !== 'online' || !socket) return;
     
     const handleOpponentMove = (data) => {
       const { row, col, player } = data;
       
-      // Apply opponent's move to the board
       const result = GameHandlers[gameMode].handleMove(board, row, col, player);
       if (!result) return;
       
-      // Flip animation for opponent's move
       setBoard(prev => {
         const temp = prev.map(r => [...r]);
         result.flippedCells.forEach(([x, y]) => temp[x][y] = 'flipping');
@@ -67,8 +66,6 @@ const Board = ({
         setBoard(result.newBoard);
         const newScores = calculateScore(result.newBoard);
         setScores(newScores);
-        
-        // Set to local player's turn
         setCurrentPlayer(player === 'black' ? 'white' : 'black');
         setIsMyTurn(true);
       }, 300);
@@ -82,7 +79,7 @@ const Board = ({
     };
   }, [board, gameMode, socket, setBoard, setScores, setCurrentPlayer]);
 
-  // Effect to determine turn in online mode
+  // 确定回合
   useEffect(() => {
     if (gameMode === 'online') {
       const isServer = role === 'server';
@@ -92,78 +89,100 @@ const Board = ({
     }
   }, [gameMode, role, currentPlayer]);
 
-  // Effect for AI moves (non-online mode)
+  // 检查是否需要AI移动
   useEffect(() => {
-    if (gameMode === 'online') return;
-    
-    const abortController = new AbortController();
-  
+    if (gameMode === 'ai' && currentPlayer === 'white' && !winner) {
+      // 只有在未请求AI移动且AI未处理时才触发
+      if (!aiMoveRequested && !aiProcessing.current) {
+        setAiMoveRequested(true);
+      }
+    }
+  }, [gameMode, currentPlayer, winner, board, aiMoveRequested]);
+
+  // AI移动逻辑
+  useEffect(() => {
     const fetchAIMove = async () => {
-      if (gameMode !== 'ai' || currentPlayer !== 'white' || winner) return;
-  
+      if (!aiMoveRequested || aiProcessing.current) return;
+      
+      aiProcessing.current = true;
+      const abortController = new AbortController();
+      
       try {
         // Convert board to numeric format for AI
         const aiBoard = board.map(row => 
-          row.map(cell => cell === 'black' ? 1 : cell === 'white' ? -1 : 0)
+          row.map(cell => {
+            if (cell === 'black') return 1;
+            if (cell === 'white') return -1;
+            return 0;
+          })
         );
-  
-        // Request AI move from backend
-        const response = await fetch("http://localhost:5000/ai/move", {
+    
+        const response = await fetch(`${BASE_URL}/ai/move`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ board: aiBoard, player: -1 }),
-          signal: abortController.signal                                                                                  
+          signal: abortController.signal
         });
-  
+    
         if (abortController.signal.aborted) return;
-  
-        // Process AI response
-        const { col: aiCol, row: aiRow } = await response.json();
+    
+        const moveData = await response.json();
+        const aiRow = moveData.row;
+        const aiCol = moveData.col;
+        
         const latestValidMoves = getValidMoves(board, currentPlayer);
-  
-        // Validate AI move
-        if (!latestValidMoves.some(([r, c]) => r === aiRow && c === aiCol)) {
+    
+        // 验证AI移动是否有效
+        if (aiRow !== null && aiCol !== null && 
+            latestValidMoves.some(([r, c]) => r === aiRow && c === aiCol)) {
+          
+          const result = GameHandlers[gameMode].handleMove(board, aiRow, aiCol, currentPlayer);
+          if (!result) return;
+    
+          // 设置翻转动画
+          setBoard(prev => {
+            const temp = prev.map(r => [...r]);
+            result.flippedCells.forEach(([x, y]) => temp[x][y] = 'flipping');
+            temp[aiRow][aiCol] = 'flipping';
+            return temp;
+          });
+    
+          setTimeout(() => {
+            setBoard(result.newBoard);
+            const newScores = calculateScore(result.newBoard);
+            setScores(newScores);
+            setCurrentPlayer(result.nextPlayer);
+            aiProcessing.current = false;
+            setAiMoveRequested(false);
+          }, 300);
+        } else {
+          // 无效移动，切换回合
           setCurrentPlayer('black');
-          return;
+          aiProcessing.current = false;
+          setAiMoveRequested(false);
         }
-  
-        // Apply AI move
-        const result = GameHandlers[gameMode].handleMove(board, aiRow, aiCol, currentPlayer);
-        if (!result) return;
-  
-        // Flip animation for AI move
-        setBoard(prev => {
-          const temp = prev.map(r => [...r]);
-          result.flippedCells.forEach(([x, y]) => temp[x][y] = 'flipping');
-          temp[aiRow][aiCol] = 'flipping';
-          return temp;
-        });
-  
-        setTimeout(() => {
-          setBoard(result.newBoard);
-          const newScores = calculateScore(result.newBoard);
-          setScores(newScores);
-          setCurrentPlayer(result.nextPlayer);
-        }, 300);
-  
+    
       } catch (error) {
         if (error.name !== 'AbortError') {
           alert("AI server is not responding. Please try again later.");
         }
+        aiProcessing.current = false;
+        setAiMoveRequested(false);
       }
     };
-  
-    fetchAIMove();
-    return () => abortController.abort();
-  }, [gameMode, currentPlayer, winner, board, setBoard, setScores, setCurrentPlayer]); 
+    
+    if (aiMoveRequested) {
+      fetchAIMove();
+    }
+  }, [aiMoveRequested, gameMode, currentPlayer, winner, board, setBoard, setScores, setCurrentPlayer]); 
 
-  // Handle player cell click
+  // 处理玩家点击
   const handleCellClick = (row, col) => {
     if (
       board[row][col] !== null || 
       winner || 
       !validMoves.some(([r, c]) => r === row && c === col) ||
-      (gameMode === 'online' && !isMyTurn) // Prevent moves when not player's turn
+      (gameMode === 'online' && !isMyTurn)
     ) return;
     
     const handler = GameHandlers[gameMode];
@@ -171,17 +190,16 @@ const Board = ({
     
     if (!result) return;
 
-    // For online mode: notify opponent of the move
     if (gameMode === 'online' && socket && peerIP) {
       socket.emit('send_move', {
         row: row,
         col: col,
         player: currentPlayer
       });
-      setIsMyTurn(false); // Switch to opponent's turn
+      setIsMyTurn(false); // 切换到对手回合
     }
 
-    // Flip animation for player move
+    // 设置翻转动画
     setBoard(prev => {
       const temp = prev.map(r => [...r]);
       result.flippedCells.forEach(([x, y]) => {
@@ -203,7 +221,6 @@ const Board = ({
     <div className="board-container">
       <h2>Current Player: {currentPlayer}</h2>
       
-      {/* Show turn status in online mode */}
       {gameMode === 'online' && (
         <h3>Status: {isMyTurn ? 'Your turn' : 'Opponent\'s turn'}</h3>
       )}
@@ -236,7 +253,7 @@ const Board = ({
                   onClick={() => handleCellClick(rowIndex, colIndex)}
                   isHint={validMoves.some(([r, c]) => r === rowIndex && c === colIndex)}
                   hintColor={currentPlayer}
-                  disabled={gameMode === 'online' && !isMyTurn} // Disable when not player's turn
+                  disabled={gameMode === 'online' && !isMyTurn}
                 />
               ))}
             </div>

@@ -17,18 +17,26 @@ function App() {
   const [localIP, setLocalIP] = useState('');
   const [peerIP, setPeerIP] = useState('');
   const [role, setRole] = useState('client');
-  const [season, setSeason] = useState('summer'); // Ajoute l'état saison
+  const [season, setSeason] = useState('summer');
+  const [serverStatus, setServerStatus] = useState('not_started'); // 'not_started', 'starting', 'listening'
 
-  // 重置功能
+  // 重置游戏功能
   const resetGame = () => {
     const newBoard = initializeBoard();
     setBoard(newBoard);
     setCurrentPlayer('black');
     setScores({ black: 2, white: 2 });
     
-    // 通知对手重置（如果是在线模式）
     if (gameMode === 'online' && socket) {
       socket.emit('send_reset');
+    }
+  };
+
+  // 启动服务器监听
+  const startServer = () => {
+    if (socket) {
+      setServerStatus('starting');
+      socket.emit('start_server');
     }
   };
 
@@ -38,28 +46,41 @@ function App() {
       if (gameMode === 'online') {
         setShowOnlineSetup(true);
         
-        // 初始化Socket连接
         const newSocket = io(`${BASE_URL}`, {
           transports: ['websocket'],
           reconnection: true,
         });
         setSocket(newSocket);
         
-        // 设置事件监听器
+        // 监听来自后端的各种事件
         newSocket.on('local_ip', (data) => {
           setLocalIP(data.ip);
         });
 
+        newSocket.on('server_started', (data) => {
+          setServerStatus('listening');
+          console.log('Server started with IP:', data.ip);
+          console.log('Server listening for connections...');
+        });
 
-        
+        newSocket.on('server_error', (data) => {
+          alert(`Server start failed: ${data.message}`);
+          setServerStatus('not_started');
+        });
+
+        newSocket.on('client_connected', (data) => {
+          console.log('Client connected:', data.client_ip);
+          setServerStatus('connected');
+        });
+
         newSocket.on('connection_established', (data) => {
-          console.log('Connected to opponent:', data.opponent_ip);
+          console.log('Connected to server:', data.server_ip);
           setShowOnlineSetup(false);
           const newBoard = initializeBoard();
           setBoard(newBoard);
           if (role === 'server') {
             setCurrentPlayer('black');
-          }else {
+          } else {
             setCurrentPlayer('white');
           }
           setScores({ black: 2, white: 2 });
@@ -86,10 +107,12 @@ function App() {
           newSocket.disconnect();
         };
       } else {
+        // 非在线模式：重置状态
         const newBoard = initializeBoard();
         setBoard(newBoard);
         setCurrentPlayer('black');
         setScores({ black: 2, white: 2 });
+        setShowOnlineSetup(false); // 确保不显示在线设置
       }
     }
   }, [gameMode]);
@@ -97,16 +120,65 @@ function App() {
   // 开始在线游戏
   const startOnlineGame = () => {
     if (socket) {
-      socket.emit('set_game_session', {
-        role: role,
-        opponent_ip: peerIP
-      });
-
-      if(role === 'server') {
-        setCurrentPlayer('black');
-      }else {
-        setCurrentPlayer('white');
+      if (role === 'client' && !peerIP) {
+        alert('Please enter server IP address');
+        return;
       }
+      
+      if (role === 'client') {
+        socket.emit('connect_to_server', {
+          server_ip: peerIP
+        });
+      } else {
+        // 服务器模式已经在后端启动监听
+        // 等待客户端连接
+      }
+    }
+  };
+
+  // 取消在线模式处理
+  const handleCancelOnline = () => {
+    if (socket) {
+      if (role === 'server' && serverStatus !== 'not_started') {
+        socket.emit('stop_server');
+      }
+      socket.disconnect();
+      setSocket(null);
+    }
+    setGameMode(null);
+    setShowOnlineSetup(false);
+    setPeerIP('');
+    setServerStatus('not_started');
+  };
+
+  // 返回模式选择
+  const handleBackToMode = () => {
+    if (socket) {
+      if (role === 'server' && serverStatus !== 'not_started') {
+        socket.emit('stop_server');
+      }
+      socket.disconnect();
+      setSocket(null);
+    }
+    setShowOnlineSetup(false);
+    setPeerIP('');
+    setServerStatus('not_started');
+    setGameMode(null);
+    resetGame();
+  };
+
+  const renderServerStatus = () => {
+    switch (serverStatus) {
+      case 'not_started':
+        return <span>Server not started</span>;
+      case 'starting':
+        return <span className="status-info">Starting server...</span>;
+      case 'listening':
+        return <span className="status-success">Server listening on {localIP}</span>;
+      case 'connected':
+        return <span className="status-connected">Client connected!</span>;
+      default:
+        return null;
     }
   };
 
@@ -114,7 +186,6 @@ function App() {
     <div className={`App season-${season}`}>
       <h1>Othello Game</h1>
 
-      {/* Sélecteur de saison moderne */}
       <div className="season-select">
         <label style={{ fontWeight: 'bold' }}>Saison :</label>
         <select value={season} onChange={e => setSeason(e.target.value)}>
@@ -128,49 +199,81 @@ function App() {
       {!gameMode ? (
         <GameMode onSelectMode={setGameMode} />
       ) : showOnlineSetup ? (
-        // 在线模式设置对话框
         <div className="online-setup">
           <h2>Online Game Setup</h2>
-          <div>
-            <label>Your IP: {localIP}</label>
+          
+          <div className="ip-info">
+            <label>Your IP: <strong>{localIP}</strong></label>
           </div>
-          <div>
-            <label>Opponent's IP:</label>
-            <input 
-              type="text"
-              value={peerIP}
-              onChange={(e) => setPeerIP(e.target.value)}
-              placeholder="Enter opponent IP"
-            />
-          </div>
+          
+          {role === 'client' && (
+            <div>
+              <label>Server IP Address:</label>
+              <input 
+                type="text"
+                value={peerIP}
+                onChange={(e) => setPeerIP(e.target.value)}
+                placeholder="Enter server IP"
+              />
+            </div>
+          )}
+          
           <div className="role-selection">
             <h3>Select your role:</h3>
-            <button 
-              className={role === 'server' ? 'selected' : ''}
-              onClick={() => setRole('server')}
-            >
-              Server (First move: black)
-            </button>
-            <button 
-              className={role === 'client' ? 'selected' : ''}
-              onClick={() => setRole('client')}
-            >
-              Client (Second move: white)
-            </button>
+            <div className="role-buttons">
+              <button 
+                className={`role-btn ${role === 'server' ? 'selected' : ''}`}
+                onClick={() => setRole('server')}
+              >
+                Server
+              </button>
+              <button 
+                className={`role-btn ${role === 'client' ? 'selected' : ''}`}
+                onClick={() => setRole('client')}
+              >
+                Client
+              </button>
+            </div>
           </div>
-          <button 
-            onClick={startOnlineGame}
-            disabled={!peerIP}
-          >
-            Start Game
-          </button>
-          <button onClick={() => setGameMode(null)}>
+          
+          {role === 'server' && (
+            <div className="server-controls">
+              <button 
+                className="server-button"
+                onClick={startServer}
+                disabled={serverStatus !== 'not_started'}
+              >
+                Start Server
+              </button>
+              <div className="server-status">
+                {renderServerStatus()}
+              </div>
+            </div>
+          )}
+          
+          {role === 'server' ? (
+            <div className="connection-status">
+              {serverStatus === 'listening' && (
+                <p>Waiting for client connection...</p>
+              )}
+            </div>
+          ) : (
+            <button 
+              className="connect-button"
+              onClick={startOnlineGame}
+              disabled={role === 'server' || !peerIP}
+            >
+              Connect to Server
+            </button>
+          )}
+          
+          <button className="cancel-button" onClick={handleCancelOnline}>
             Cancel
           </button>
         </div>
       ) : (
         <>
-          <button className="back-button" onClick={() => setGameMode(null)}>
+          <button className="back-button" onClick={handleBackToMode}>
             ⬅ Back to Mode Selection
           </button>
           
@@ -187,14 +290,14 @@ function App() {
             role={role}
           />
           
-          {/* 保留Controls组件，包含语音识别和重置按钮 */}
           <Controls
             board={board}
             currentPlayer={currentPlayer}
             setBoard={setBoard}
             setScores={setScores}
-            setCurrentPlayer={setCurrentPlayer} 
+            setCurrentPlayer={setCurrentPlayer}
             onReset={resetGame}
+            gameMode={gameMode}
           />
         </>
       )}
