@@ -26,7 +26,7 @@ def get_server_ip():
 
 
 
-def start_connection(role):
+def start_connection(role, SERVER_IP_ADDRESS=None):
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     
     if role == "server":
@@ -40,7 +40,7 @@ def start_connection(role):
         print ("Connection address:", addr)
         return conn
     elif role == "client":
-        server_ip = input("enter the server's IP address: ").strip()
+        server_ip = SERVER_IP_ADDRESS
         s.connect((server_ip, PORT))
         print("[CLIENT] connected to the server")
         return s
