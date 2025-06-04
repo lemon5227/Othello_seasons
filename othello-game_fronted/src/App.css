@@ -307,6 +307,22 @@ button:hover, .role-selection button:hover, .selected {
   z-index: 0;
 }
 
+.season-label {
+  font-weight: 700;
+  font-size: 1.18rem;
+  color: var(--main-color, #003366);
+  letter-spacing: 1px;
+  margin-right: 8px;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.07);
+  background: rgba(255,255,255,0.7);
+  padding: 4px 14px;
+  border-radius: 8px;
+  border: 1.5px solid #bbb;
+  box-shadow: 0 2px 8px 0 rgba(0,0,0,0.04);
+  display: flex;
+  align-items: center;
+}
+
 @media (max-width: 600px) {
   .glass-panel, .online-setup, .game-mode {
     padding: 18px 6vw 18px 6vw;

@@ -9,6 +9,8 @@ import { BASE_URL } from './config';
 import flowerImg from './assets/flower.png';
 import leafImg from './assets/leaf.png';
 import snowImg from './assets/snowflake.png';
+import Particles from "@tsparticles/react";
+import { loadFireworksPreset } from "@tsparticles/preset-fireworks";
 
 function App() {
   const [gameMode, setGameMode] = useState(null);
@@ -24,6 +26,7 @@ function App() {
   const [serverStatus, setServerStatus] = useState('not_started'); // 'not_started', 'starting', 'listening', 'connected'
   const [connectionStatus, setConnectionStatus] = useState('disconnected'); // 'disconnected', 'connecting', 'connected'
   const [playerColor, setPlayerColor] = useState(null); // 存储玩家颜色
+  const [showFireworks, setShowFireworks] = useState(false);
 
   // 重置游戏功能
   const resetGame = () => {
@@ -348,6 +351,15 @@ function App() {
     </div>
   );
 
+  useEffect(() => {
+    // Détection simple : toutes les cases sont remplies
+    const total = scores.black + scores.white;
+    if (total === 64) {
+      setShowFireworks(true);
+      setTimeout(() => setShowFireworks(false), 5000);
+    }
+  }, [scores]);
+
   return (
     <div className={`App season-${season}`}>
       <canvas id="falling-elements"></canvas>
@@ -355,7 +367,7 @@ function App() {
       <h1 className="game-title">Nature's Othello</h1>
 
       <div className="season-select">
-        <label style={{ fontWeight: 'bold' }}>Season:</label>
+        <label className="season-label">Season:</label>
         <select 
           value={season} 
           onChange={e => setSeason(e.target.value)}
@@ -402,6 +414,25 @@ function App() {
             gameMode={gameMode}
           />
         </>
+      )}
+
+      {showFireworks && (
+        <Particles
+          id="tsparticles"
+          options={{ preset: "fireworks" }}
+          init={async (engine) => {
+            await loadFireworksPreset(engine);
+          }}
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            width: "100vw",
+            height: "100vh",
+            zIndex: 1000,
+            pointerEvents: "none"
+          }}
+        />
       )}
     </div>
   );
