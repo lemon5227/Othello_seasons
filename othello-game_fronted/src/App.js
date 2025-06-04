@@ -136,6 +136,7 @@ function App() {
         
         newSocket.on('game_started', (data) => {
           console.log('Game started with player:', data.player);
+          setCurrentPlayer('black');
         });
         
         return () => {

@@ -8,6 +8,8 @@ import Cell from './Cell';
 import '../styles/Board.css';
 import { BASE_URL } from '../config';
 
+const debug = true; // 调试模式开关
+
 const Board = ({ 
   gameMode,
   board,
@@ -18,7 +20,7 @@ const Board = ({
   setScores,
   socket,
   peerIP,
-  role
+  role  // 接收角色属性
 }) => {
   const [validMoves, setValidMoves] = useState([]);
   const [winner, setWinner] = useState(null);
@@ -79,16 +81,46 @@ const Board = ({
     };
   }, [board, gameMode, socket, setBoard, setScores, setCurrentPlayer]);
 
-  // 确定回合 - 确保服务器端作为黑子先手
+  // 确定回合 - 修复后的逻辑
   useEffect(() => {
     if (gameMode === 'online') {
-      // 角色与回合的明确映射
-      const isServerTurn = role === 'server' && currentPlayer === 'black';
-      const isClientTurn = role === 'client' && currentPlayer === 'white';
+      let myTurn = false;
       
-      setIsMyTurn(isServerTurn || isClientTurn);
+      if (role === 'server') {
+        // 服务器作为黑方，在黑方回合是我的回合
+        myTurn = currentPlayer === 'black';
+      } else if (role === 'client') {
+        // 客户端作为白方，在白方回合是我的回合
+        myTurn = currentPlayer === 'white';
+      }
+      
+      setIsMyTurn(myTurn);
+      
+      if (debug) {
+        console.log(`Game Mode: online`);
+        console.log(`Role: ${role}`);
+        console.log(`Current Player: ${currentPlayer}`);
+        console.log(`Is My Turn: ${myTurn}`);
+      }
+    } else {
+      // 本地模式或AI模式，总是我的回合
+      setIsMyTurn(true);
     }
   }, [gameMode, role, currentPlayer]);
+
+  // 显示当前状态（调试）
+  useEffect(() => {
+    if (debug) {
+      console.log("Current state:");
+      console.table({
+        gameMode,
+        role,
+        currentPlayer,
+        isMyTurn,
+        peerIP
+      });
+    }
+  }, [gameMode, role, currentPlayer, isMyTurn]);
 
   // 检查是否需要AI移动
   useEffect(() => {
@@ -184,29 +216,33 @@ const Board = ({
       winner || 
       !validMoves.some(([r, c]) => r === row && c === col) ||
       (gameMode === 'online' && !isMyTurn)
-    ) return;
+    ) {
+      if (debug) {
+        console.log("Click rejected:");
+        console.log(`Cell: row=${row}, col=${col} - value=${board[row][col]}`);
+        console.log(`Winner: ${winner ? 'exists' : 'none'}`);
+        console.log(`Valid Move: ${validMoves.some(([r, c]) => r === row && c === col)}`);
+        console.log(`Online Mode: ${gameMode === 'online'}`);
+        console.log(`My Turn: ${isMyTurn}`);
+      }
+      return;
+    }
     
     const handler = GameHandlers[gameMode];
     const result = handler.handleMove(board, row, col, currentPlayer);
     
     if (!result) return;
 
-    if (gameMode === 'online' && socket && peerIP) {
-      const isFirstMove = scores.black === 2 && scores.white === 2; // 判断是否是游戏开始的第一次移动
-      console.log(`[FRONTEND] Sending move: row=${row}, col=${col}, player=${currentPlayer}, isFirstMove=${isFirstMove}`);
+    if (gameMode === 'online' && socket) {
+      console.log(`[FRONTEND] Sending move as ${role}: row=${row}, col=${col}, player=${currentPlayer}`);
       
       // 发送移动消息
       socket.emit('send_move', {
         row: row,
         col: col,
         player: currentPlayer,
-        isFirstMove: isFirstMove
+        role: role  // 明确发送角色信息
       });
-      
-      // 服务器发送第一步后通知游戏开始（如果是服务器第一步）
-      if (isFirstMove && role === 'server' && currentPlayer === 'black') {
-        socket.emit('game_started', { player: 'black' });
-      }
     }
 
     // 设置翻转动画
@@ -230,7 +266,10 @@ const Board = ({
       <h2>Current Player: {currentPlayer}</h2>
       
       {gameMode === 'online' && (
-        <h3>Status: {isMyTurn ? 'Your turn' : 'Opponent\'s turn'}</h3>
+        <div>
+          <h3>Role: {role}</h3>
+          <h3>Status: {isMyTurn ? 'Your turn' : 'Opponent\'s turn'}</h3>
+        </div>
       )}
       
       <h3>Black: {scores.black} - White: {scores.white}</h3>

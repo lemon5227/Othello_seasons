@@ -3,90 +3,85 @@ import socket
 PORT = 4321
 BUFFER_SIZE = 1024
 
-def ask_role():
-    role = input("enter 'server' or 'client': ").strip().lower()
-    while role not in ["server", "client"]:
-        print("invalid, enter 'server' or 'client'")
-        role = input("enter 'server' or 'client': ").strip().lower()
-    return role
-
-#get local ip of the server
-def get_server_ip():
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        # Doesn't have to be reachable
-        s.connect(('10.255.255.255', 1))
-        server_IP = s.getsockname()[0]
-    except Exception:
-        server_IP = '127.0.0.1'
-    finally:
-        s.close()
-    return server_IP
-
-
-
-
 def start_connection(role, SERVER_IP_ADDRESS=None):
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    
-    if role == "server":
-        server_ip = get_server_ip()
-        print(f"[SERVER] server IP address is: {server_ip}")
-
-        s.bind((server_ip, PORT))
-        s.listen(1)
-
-        conn, addr = s.accept()
-        print ("Connection address:", addr)
-        return conn
-    elif role == "client":
-        server_ip = SERVER_IP_ADDRESS
-        s.connect((server_ip, PORT))
-        print("[CLIENT] connected to the server")
-        return s
-    else:
-        raise ValueError("not correct format: enter 'server' or 'client'")
-
-def string_to_move(move_str):
-    # convert string to tuple
-    if move_str and len(move_str) >= 2:
-        return (move_str[0], int(move_str[1:]))
-    return None
-
-def move_to_string(move):
-    # convert tuple to string
-    if move and isinstance(move, tuple):
-        return (f"{move[0]}{move[1]}")
-    return None
-
-
-def message_op_to_interface(message_opponent):
+    """
+    启动TCP连接
+    :param role: 'server'或'client'
+    :param SERVER_IP_ADDRESS: 服务器IP地址（仅客户端需要）
+    :return: socket对象
+    """
     try:
-        split_message = message_opponent.strip().split("|")
-        code = int(split_message[0])
-        move_str = split_message[1] if len(split_message) > 1 else None
-        player = split_message[2] if len(split_message) > 2 else None
-        move = string_to_move(move_str)
-        return move, player, code
-    except Exception:
-        print("cannot analyse the message")
-        return -5,None, None #message misunderstood/incorrect format
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        
+        if role == 'server':
+            # 服务器模式
+            sock.bind(('0.0.0.0', PORT))
+            sock.listen(1)
+            print(f"[TCP SERVER] Waiting for connection on port {PORT}...")
+            conn, addr = sock.accept()
+            print(f"[TCP SERVER] Client connected from: {addr[0]}")
+            return conn
+            
+        elif role == 'client' and SERVER_IP_ADDRESS:
+            # 客户端模式
+            print(f"[CLIENT] Connecting to server at {SERVER_IP_ADDRESS}:{PORT}")
+            sock.connect((SERVER_IP_ADDRESS, PORT))
+            print(f"[CLIENT] Connection established")
+            return sock
+            
+    except Exception as e:
+        print(f"Error starting connection: {str(e)}")
+        return None
 
-def build_message(code, move, player):
-    split_message = [str(code)]
-    move_str = move_to_string(move)
-    if move_str:
-        split_message.append(move_str)
-    if player:
-        split_message.append(player)
-    return "|".join(split_message)
+def build_message(code, move_str=None, player_char=None):
+    """
+    构建符合协议的消息格式
+    :param code: 协议代码
+    :param move_str: 移动字符串 (e.g., "C3")
+    :param player_char: 玩家标识 ('B'或'W')
+    :return: 格式化后的消息字符串
+    """
+    parts = [str(code)]
+    
+    if move_str is not None:
+        parts.append(move_str)
+        
+    if player_char is not None:
+        parts.append(player_char)
+        
+    return "|".join(parts)
 
-def send_message(sock, code, move=None, player=None):
-    msg = build_message(code, move, player)
-    sock.sendall(msg.encode())
-    print(f"[SENT] {msg}")
+def send_message(sock, code, move_str=None, player_char=None):
+    """
+    发送消息
+    :param sock: socket对象
+    :param code: 协议代码
+    :param move_str: 移动字符串
+    :param player_char: 玩家标识
+    """
+    try:
+        msg = build_message(code, move_str, player_char)
+        print(f"[SENT] {msg}")
+        sock.sendall(msg.encode('utf-8'))
+    except Exception as e:
+        print(f"Error sending message: {str(e)}")
 
 def receive_message(sock):
-    data = sock.recv(BUFFER_SIZE).decode()
-    print(f"[RECEIVED] {data}")
-    return message_op_to_interface(data)
+    """
+    接收原始消息
+    :param sock: socket对象
+    :return: 原始消息字符串
+    """
+    try:
+        data = sock.recv(BUFFER_SIZE)
+        if not data:
+            return None
+            
+        msg = data.decode('utf-8').strip()
+        print(f"[RECEIVED] {msg}")
+        return msg
+        
+    except Exception as e:
+        print(f"Error receiving message: {str(e)}")
+        return None
