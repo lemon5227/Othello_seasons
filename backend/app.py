@@ -190,7 +190,7 @@ def start_tcp_server():
                             }, room=sid)
                             
                             # 发送初始化确认
-                            send_message(client_sock, PROTOCOL_CODES["INIT"], player_char='W')
+                            send_message(client_sock, PROTOCOL_CODES["INIT"])
                             found = True
                             break
                     
@@ -419,7 +419,7 @@ def handle_connect_to_server(data):
         socketio.emit('connection_established', {'server_ip': server_ip}, room=sid)
         
         # 发送初始化消息
-        send_message(sock, PROTOCOL_CODES["INIT"], player_char='W')
+        send_message(sock, PROTOCOL_CODES["INIT"])
         
     except Exception as e:
         logger.error(f"Error connecting to server: {str(e)}")
