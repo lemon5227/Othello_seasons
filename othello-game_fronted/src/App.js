@@ -350,9 +350,8 @@ function App() {
 
   return (
     <div className={`App season-${season}`}>
-      <div className="logo-container">
-        <img src="logo_othello.png" alt="Logo Othello" className="logo"></img>
-      </div>
+      <canvas id="falling-elements"></canvas>
+      <img src="logo_othello.png" alt="Logo Othello" className="logo"></img>
       <h1 className="game-title">Nature's Othello</h1>
 
       <div className="season-select">
