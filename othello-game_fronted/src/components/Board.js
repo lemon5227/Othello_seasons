@@ -57,8 +57,12 @@ const Board = ({
       const { row, col, player } = data;
       
       const result = GameHandlers[gameMode].handleMove(board, row, col, player);
-      if (!result) return;
+      if (!result) {
+        console.error('Invalid opponent move received');
+        return;
+      }
       
+      // 设置翻转动画
       setBoard(prev => {
         const temp = prev.map(r => [...r]);
         result.flippedCells.forEach(([x, y]) => temp[x][y] = 'flipping');
@@ -66,11 +70,12 @@ const Board = ({
         return temp;
       });
       
+      // 应用移动结果
       setTimeout(() => {
         setBoard(result.newBoard);
         const newScores = calculateScore(result.newBoard);
         setScores(newScores);
-        setCurrentPlayer(player === 'black' ? 'white' : 'black');
+        setCurrentPlayer(result.nextPlayer);
       }, 300);
     };
     
@@ -85,16 +90,18 @@ const Board = ({
   // 确定回合 - 修复后的逻辑
   useEffect(() => {
     if (gameMode === 'online' && playerColor) {
-      setIsMyTurn(currentPlayer === playerColor);
+      // 在线模式：只有当前玩家颜色和当前回合颜色匹配时才是我的回合
+      const myTurn = currentPlayer === playerColor;
+      setIsMyTurn(myTurn);
       
       if (debug) {
-        console.log(`Game Mode: online`);
+        console.log('Turn state updated:');
         console.log(`Player Color: ${playerColor}`);
         console.log(`Current Player: ${currentPlayer}`);
-        console.log(`Is My Turn: ${currentPlayer === playerColor}`);
+        console.log(`Is My Turn: ${myTurn}`);
       }
     } else {
-      // 本地模式或AI模式，总是我的回合
+      // 本地模式或AI模式：总是我的回合
       setIsMyTurn(true);
     }
   }, [gameMode, playerColor, currentPlayer]);

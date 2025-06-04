@@ -27,20 +27,16 @@ function App() {
     const newBoard = initializeBoard();
     setBoard(newBoard);
     
-    // 在线模式：根据角色设置当前玩家
-    if (gameMode === 'online' && playerColor) {
-      setCurrentPlayer(playerColor);
+    // 在线模式：确保正确的初始玩家
+    if (gameMode === 'online') {
+      // 黑子永远先行，不管玩家颜色是什么
+      setCurrentPlayer('black');
     } else {
       // 本地模式，黑子先行
       setCurrentPlayer('black');
     }
     
     setScores({ black: 2, white: 2 });
-    
-    // 暂时移除重置通知
-    // if (gameMode === 'online' && socket) {
-    //   socket.emit('send_reset');
-    // }
   };
 
   // 启动服务器监听
@@ -101,8 +97,12 @@ function App() {
         newSocket.on('client_connected', (data) => {
           console.log('Client connected:', data.client_ip);
           setServerStatus('connected');
-          // 开始游戏
-          resetGame();
+          setShowOnlineSetup(false);
+          if (role === 'server') {
+            setPlayerColor('black');  // 服务器永远是黑色
+            setCurrentPlayer('black');  // 黑色先行
+            resetGame();  // 重置游戏状态
+          }
         });
 
         newSocket.on('set_player_color', handleSetPlayerColor);
@@ -110,9 +110,12 @@ function App() {
         newSocket.on('connection_established', (data) => {
           console.log('Connected to server at:', data.server_ip);
           setShowOnlineSetup(false);
-          // 开始游戏 - 颜色已由 set_player_color 设置
-          resetGame();
           setConnectionStatus('connected');
+          if (role === 'client') {
+            setPlayerColor('white');  // 客户端永远是白色
+            setCurrentPlayer('black');  // 黑色先行
+            resetGame();  // 重置游戏状态
+          }
         });
         
         newSocket.on('connection_failed', (data) => {
