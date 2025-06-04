@@ -6,6 +6,9 @@ import { initializeBoard } from "./components/gameLogic";
 import "./App.css";
 import io from 'socket.io-client';
 import { BASE_URL } from './config';
+import flowerImg from './assets/flower.png';
+import leafImg from './assets/leaf.png';
+import snowImg from './assets/snowflake.png';
 
 function App() {
   const [gameMode, setGameMode] = useState(null);
@@ -183,9 +186,70 @@ function App() {
     }
   };
 
+  useEffect(() => {
+    const canvas = document.getElementById('falling-elements');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    let width = canvas.width = window.innerWidth;
+    let height = canvas.height = window.innerHeight;
+
+    // Choix de l’image selon la saison
+    let img = new window.Image();
+    if (season === 'summer' || season === 'spring') img.src = flowerImg;
+    else if (season === 'autumn') img.src = leafImg;
+    else img.src = snowImg;
+
+    const elements = [];
+    const elementCount = 40;
+    for (let i = 0; i < elementCount; i++) {
+      elements.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        speed: 1 + Math.random() * 2,
+        size: 32 + Math.random() * 32,
+        angle: Math.random() * 2 * Math.PI,
+        angularSpeed: (Math.random() - 0.5) * 0.02
+      });
+    }
+
+    let animationId;
+    function animate() {
+      ctx.clearRect(0, 0, width, height);
+      for (let el of elements) {
+        el.y += el.speed;
+        el.angle += el.angularSpeed;
+        if (el.y > height) {
+          el.y = -el.size;
+          el.x = Math.random() * width;
+        }
+        ctx.save();
+        ctx.translate(el.x, el.y);
+        ctx.rotate(el.angle);
+        ctx.drawImage(img, -el.size / 2, -el.size / 2, el.size, el.size);
+        ctx.restore();
+      }
+      animationId = requestAnimationFrame(animate);
+    }
+
+    img.onload = animate;
+
+    function handleResize() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      cancelAnimationFrame(animationId);
+      ctx.clearRect(0, 0, width, height);
+    };
+  }, [season]);
+
   return (
     <div className={`App season-${season}`}>
-      <img src="logo_othello.png" alt="Logo Othello" class="logo"></img>
+      <canvas id="falling-elements"></canvas>
+      <img src="logo_othello.png" alt="Logo Othello" className="logo"></img>
       <h1>Nature's Othello</h1>
 
       <div className="season-select">
