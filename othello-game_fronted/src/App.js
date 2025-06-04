@@ -16,10 +16,11 @@ function App() {
   const [showOnlineSetup, setShowOnlineSetup] = useState(false);
   const [localIP, setLocalIP] = useState('');
   const [peerIP, setPeerIP] = useState('');
-  const [role, setRole] = useState('client');
+  const [role, setRole] = useState(null); // 初始化为null
   const [season, setSeason] = useState('summer');
   const [serverStatus, setServerStatus] = useState('not_started'); // 'not_started', 'starting', 'listening', 'connected'
   const [connectionStatus, setConnectionStatus] = useState('disconnected'); // 'disconnected', 'connecting', 'connected'
+  const [playerColor, setPlayerColor] = useState(null); // 存储玩家颜色
 
   // 重置游戏功能
   const resetGame = () => {
@@ -27,12 +28,8 @@ function App() {
     setBoard(newBoard);
     
     // 在线模式：根据角色设置当前玩家
-    if (gameMode === 'online') {
-      if (role === 'server') {
-        setCurrentPlayer('black');
-      } else {
-        setCurrentPlayer('white');
-      }
+    if (gameMode === 'online' && playerColor) {
+      setCurrentPlayer(playerColor);
     } else {
       // 本地模式，黑子先行
       setCurrentPlayer('black');
@@ -40,9 +37,10 @@ function App() {
     
     setScores({ black: 2, white: 2 });
     
-    if (gameMode === 'online' && socket) {
-      socket.emit('send_reset');
-    }
+    // 暂时移除重置通知
+    // if (gameMode === 'online' && socket) {
+    //   socket.emit('send_reset');
+    // }
   };
 
   // 启动服务器监听
@@ -50,27 +48,24 @@ function App() {
     if (socket && role === 'server') {
       setServerStatus('starting');
       socket.emit('start_server');
-      
-      // 预设置服务器为黑子先手
-      setCurrentPlayer('black');
     }
   };
 
-  const handleConnectionEstablished = (data) => {
-    console.log('Connection established with server:', data.server_ip);
-    setShowOnlineSetup(false);
-    const newBoard = initializeBoard();
-    setBoard(newBoard);
+  const handleSetPlayerColor = (data) => {
+    setPlayerColor(data.color);
+    console.log(`Set player color to ${data.color}`);
     
-    // 根据角色设置玩家颜色
-    if (role === 'server') {
-      setCurrentPlayer('black'); // 服务器为黑子
+    // 游戏开始时设置正确的当前玩家
+    if (data.color === 'black') {
+      setCurrentPlayer('black');
     } else {
-      setCurrentPlayer('white'); // 客户端为白子
+      setCurrentPlayer('white');
     }
     
-    setScores({ black: 2, white: 2 });
-    setConnectionStatus('connected');
+    // 如果处于服务器监听状态，开始游戏
+    if (serverStatus === 'listening') {
+      resetGame();
+    }
   };
 
   // 模式选择后自动初始化
@@ -106,37 +101,27 @@ function App() {
         newSocket.on('client_connected', (data) => {
           console.log('Client connected:', data.client_ip);
           setServerStatus('connected');
-          
-          // 设置黑子先手
-          if (role === 'server') {
-            setCurrentPlayer('black');
-          }
+          // 开始游戏
+          resetGame();
         });
 
-        newSocket.on('connection_established', handleConnectionEstablished);
+        newSocket.on('set_player_color', handleSetPlayerColor);
+        
+        newSocket.on('connection_established', (data) => {
+          console.log('Connected to server at:', data.server_ip);
+          setShowOnlineSetup(false);
+          // 开始游戏 - 颜色已由 set_player_color 设置
+          resetGame();
+          setConnectionStatus('connected');
+        });
         
         newSocket.on('connection_failed', (data) => {
           alert(`Connection failed: ${data.message}`);
           setConnectionStatus('disconnected');
         });
         
-        newSocket.on('connection_error', (data) => {
-          alert(`Connection error: ${data.message}`);
-          setConnectionStatus('disconnected');
-        });
-        
         newSocket.on('opponent_move', (data) => {
           console.log('Received opponent move:', data);
-        });
-        
-        newSocket.on('opponent_reset', (data) => {
-          console.log('Opponent reset the game');
-          resetGame();
-        });
-        
-        newSocket.on('game_started', (data) => {
-          console.log('Game started with player:', data.player);
-          setCurrentPlayer('black');
         });
         
         return () => {
@@ -148,7 +133,7 @@ function App() {
         setBoard(newBoard);
         setCurrentPlayer('black');
         setScores({ black: 2, white: 2 });
-        setShowOnlineSetup(false); // 确保不显示在线设置
+        setShowOnlineSetup(false);
       }
     }
   }, [gameMode, role]);
@@ -163,10 +148,7 @@ function App() {
       
       if (role === 'client') {
         setConnectionStatus('connecting');
-        socket.emit('set_game_session', {
-          role: role,
-          opponent_ip: peerIP
-        });
+        socket.emit('connect_to_server', { ip: peerIP });
       } else if (role === 'server') {
         // 服务器模式启动服务器
         startServer();
@@ -188,13 +170,14 @@ function App() {
     setPeerIP('');
     setServerStatus('not_started');
     setConnectionStatus('disconnected');
+    setPlayerColor(null);
   };
 
   // 返回模式选择
   const handleBackToMode = () => {
     if (socket) {
       if (role === 'server' && serverStatus !== 'not_started') {
-        socket.emit('stop_server');
+        socket.emit('end_game');
       }
       socket.disconnect();
       setSocket(null);
@@ -203,6 +186,7 @@ function App() {
     setPeerIP('');
     setServerStatus('not_started');
     setConnectionStatus('disconnected');
+    setPlayerColor(null);
     setGameMode(null);
     resetGame();
   };
@@ -250,13 +234,13 @@ function App() {
             className={`role-btn ${role === 'server' ? 'selected' : ''}`}
             onClick={() => setRole('server')}
           >
-            Server
+            Server (Black)
           </button>
           <button 
             className={`role-btn ${role === 'client' ? 'selected' : ''}`}
             onClick={() => setRole('client')}
           >
-            Client
+            Client (White)
           </button>
         </div>
       </div>
@@ -340,6 +324,7 @@ function App() {
             socket={socket}
             peerIP={peerIP}
             role={role}
+            playerColor={playerColor} // 传递玩家颜色
           />
           
           <Controls

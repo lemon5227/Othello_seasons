@@ -20,7 +20,8 @@ const Board = ({
   setScores,
   socket,
   peerIP,
-  role  // 接收角色属性
+  role,  // 接收角色属性
+  playerColor // 接收玩家颜色
 }) => {
   const [validMoves, setValidMoves] = useState([]);
   const [winner, setWinner] = useState(null);
@@ -83,30 +84,20 @@ const Board = ({
 
   // 确定回合 - 修复后的逻辑
   useEffect(() => {
-    if (gameMode === 'online') {
-      let myTurn = false;
-      
-      if (role === 'server') {
-        // 服务器作为黑方，在黑方回合是我的回合
-        myTurn = currentPlayer === 'black';
-      } else if (role === 'client') {
-        // 客户端作为白方，在白方回合是我的回合
-        myTurn = currentPlayer === 'white';
-      }
-      
-      setIsMyTurn(myTurn);
+    if (gameMode === 'online' && playerColor) {
+      setIsMyTurn(currentPlayer === playerColor);
       
       if (debug) {
         console.log(`Game Mode: online`);
-        console.log(`Role: ${role}`);
+        console.log(`Player Color: ${playerColor}`);
         console.log(`Current Player: ${currentPlayer}`);
-        console.log(`Is My Turn: ${myTurn}`);
+        console.log(`Is My Turn: ${currentPlayer === playerColor}`);
       }
     } else {
       // 本地模式或AI模式，总是我的回合
       setIsMyTurn(true);
     }
-  }, [gameMode, role, currentPlayer]);
+  }, [gameMode, playerColor, currentPlayer]);
 
   // 显示当前状态（调试）
   useEffect(() => {
@@ -115,12 +106,13 @@ const Board = ({
       console.table({
         gameMode,
         role,
+        playerColor,
         currentPlayer,
         isMyTurn,
         peerIP
       });
     }
-  }, [gameMode, role, currentPlayer, isMyTurn]);
+  }, [gameMode, role, playerColor, currentPlayer, isMyTurn]);
 
   // 检查是否需要AI移动
   useEffect(() => {
@@ -162,9 +154,12 @@ const Board = ({
         const moveData = await response.json();
         const aiRow = moveData.row;
         const aiCol = moveData.col;
+        console.log(`[FRONTEND] AI Move: row=${aiRow}, col=${aiCol}`);
+        console.log(`board:`, board);
+        console.log(`currentPlayer:`, currentPlayer);
         
         const latestValidMoves = getValidMoves(board, currentPlayer);
-    
+        console.log(`[FRONTEND] Latest Valid Moves:`, latestValidMoves);
         // 验证AI移动是否有效
         if (aiRow !== null && aiCol !== null && 
             latestValidMoves.some(([r, c]) => r === aiRow && c === aiCol)) {
@@ -234,14 +229,12 @@ const Board = ({
     if (!result) return;
 
     if (gameMode === 'online' && socket) {
-      console.log(`[FRONTEND] Sending move as ${role}: row=${row}, col=${col}, player=${currentPlayer}`);
+      console.log(`[FRONTEND] Sending move: row=${row}, col=${col}, player=${currentPlayer}`);
       
       // 发送移动消息
       socket.emit('send_move', {
         row: row,
-        col: col,
-        player: currentPlayer,
-        role: role  // 明确发送角色信息
+        col: col
       });
     }
 
@@ -265,9 +258,9 @@ const Board = ({
     <div className="board-container">
       <h2>Current Player: {currentPlayer}</h2>
       
-      {gameMode === 'online' && (
+      {gameMode === 'online' && playerColor && (
         <div>
-          <h3>Role: {role}</h3>
+          <h3>You are: {playerColor} ({role})</h3>
           <h3>Status: {isMyTurn ? 'Your turn' : 'Opponent\'s turn'}</h3>
         </div>
       )}
