@@ -11,6 +11,11 @@ import socket
 import select
 import time
 import threading
+import logging
+
+# 配置日志
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
 
 # 协议常量定义（根据通信文档）
 PROTOCOL_CODES = {
@@ -30,7 +35,7 @@ PROTOCOL_CODES = {
 # Initialize Flask and WebSocket
 app = Flask(__name__)
 CORS(app)
-socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading', logger=True, engineio_logger=True)
 
 # Global variables for TCP connections and game sessions
 tcp_connections = {}  # {opponent IP: socket connection}
@@ -45,6 +50,7 @@ BUFFER_SIZE = 1024
 @app.route('/speech/move', methods=['POST'])
 def handle_speech_request():
     """Handle voice command recognition request"""
+    logger.info("Handling speech request")
     result = take_command()
     
     if result["success"]:
@@ -58,15 +64,17 @@ def handle_speech_request():
                 "raw": result["command"]
             })
         except Exception as e:
+            logger.error(f"Coordinate conversion failed: {str(e)}")
             return jsonify({
                 "valid": False,
                 "error": f"Coordinate conversion failed: {str(e)}"
-            }),400
+            }), 400
     else:
+        logger.error(f"Speech recognition error: {result['error']}")
         return jsonify({
             "valid": False,
             "error": result["error"]
-        }),400
+        }), 400
 
 # === 2️⃣ Handle AI move request ===
 @app.route('/ai/move', methods=['POST','OPTIONS'])
@@ -76,82 +84,89 @@ def handle_ai_move_http():
     """
     if request.method == 'OPTIONS':
         return jsonify({"message": "CORS preflight passed"}), 200
-    data = request.json  # Get JSON data from POST request
+    
+    logger.info("Handling AI move request")
+    data = request.json
     move = get_ai_move_from_json(data)
+    
     if move:
         row, col = move
+        logger.info(f"AI move calculated: row={row}, col={col}")
         return jsonify({"row": row, "col": col})
     else:
-        return jsonify({"row": None, "col": None}), 400  # Bad Request if no move
+        logger.warning("AI move calculation failed")
+        return jsonify({"row": None, "col": None}), 400
 
 # ======= Helper Functions =======
 def get_local_ip():
-    """获取树莓派的本地IP地址"""
+    """Get Raspberry Pi's local IP address"""
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.connect(("8.8.8.8", 80))
         local_ip = s.getsockname()[0]
         s.close()
         return local_ip
-    except:
+    except Exception as e:
+        logger.error(f"Error getting local IP: {str(e)}")
         return "127.0.0.1"
 
 def convert_move_to_protocol(row, col):
-    """将坐标转换为协议格式 (e.g., (0,0) -> 'A1')"""
+    """Convert coordinates to protocol format (e.g., (0,0) -> 'A1')"""
     col_char = chr(col + ord('A'))
     return f"{col_char}{row + 1}"
 
 def parse_protocol_move(move_str):
-    """将协议格式转换回坐标 (e.g., 'A1' -> (0,0))"""
+    """Convert protocol format back to coordinates (e.g., 'A1' -> (0,0))"""
     try:
         col_char = move_str[0].upper()
         row_num = int(move_str[1:])
         col = ord(col_char) - ord('A')
         row = row_num - 1
         return row, col
-    except Exception:
+    except Exception as e:
+        logger.error(f"Error parsing protocol move: {str(e)}")
         return None, None
 
 # ======= TCP Server Functions =======
 def start_tcp_server():
-    """启动TCP服务器"""
+    """Start TCP server"""
     global tcp_server, server_running
     
     if server_running:
-        print("TCP server already running")
+        logger.info("TCP server already running")
         return
     
     try:
-        # 创建服务器套接字
+        # Create server socket
         tcp_server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         tcp_server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         tcp_server.bind(('0.0.0.0', PORT))
         tcp_server.listen(1)
         server_running = True
         
-        # 获取服务器IP
+        # Get server IP
         server_ip = get_local_ip()
-        print(f"[TCP SERVER] Server started at {server_ip}:{PORT}")
+        logger.info(f"[TCP SERVER] Server started at {server_ip}:{PORT}")
         
-        # 通知所有客户端服务器已启动
+        # Notify all clients that the server has started
         socketio.emit('server_started', {'ip': server_ip})
         
-        # 等待客户端连接
-        print(f"[TCP SERVER] Waiting for client connection...")
+        # Wait for client connection
+        logger.info("[TCP SERVER] Waiting for client connection...")
         client_socket, client_addr = tcp_server.accept()
-        print(f"[TCP SERVER] Client connected from: {client_addr[0]}")
+        logger.info(f"[TCP SERVER] Client connected from: {client_addr[0]}")
         
-        # 存储客户端连接
+        # Store client connection
         tcp_connections[client_addr[0]] = client_socket
         
-        # 通知前端客户端已连接
+        # Notify frontend that a client has connected
         socketio.emit('client_connected', {'client_ip': client_addr[0]})
         
-        # 设置游戏状态
+        # Set game state
         socketio.emit('connection_established', {'server_ip': server_ip})
         
     except Exception as e:
-        print(f"[TCP SERVER] Error: {str(e)}")
+        logger.error(f"[TCP SERVER] Error: {str(e)}")
         socketio.emit('server_error', {'message': str(e)})
     finally:
         if tcp_server:
@@ -159,14 +174,16 @@ def start_tcp_server():
         server_running = False
 
 def stop_tcp_server():
-    """停止TCP服务器"""
+    """Stop TCP server"""
     global server_running
     server_running = False
-    print("[TCP SERVER] Server stopped")
+    logger.info("[TCP SERVER] Server stopped")
 
 # ======= TCP Listener Thread =======
 def tcp_listener_thread():
-    """后台线程：监听来自对手树莓派的消息"""
+    """Background thread: Listen for messages from the opponent Raspberry Pi"""
+    logger.info("Starting TCP listener thread")
+    
     while True:
         sockets = list(tcp_connections.values())
         if not sockets:
@@ -185,68 +202,73 @@ def tcp_listener_thread():
                 continue
                 
             try:
-                # 接收并解析消息
+                # Receive and parse message
                 move, player_char, code = receive_message(sock)
-                print(f"Received from {opponent_ip}: code={code}, move={move}, player={player_char}")
+                logger.info(f"[TCP] Received from {opponent_ip}: code={code}, move={move}, player={player_char}")
                 
-                # 处理不同类型的消息
-                if code == PROTOCOL_CODES["MOVE"]:  # 移动消息
-                    # 转换移动格式和玩家表示
+                # Handle different message types
+                if code == PROTOCOL_CODES["MOVE"]:  # Move message
+                    # Convert move format and player representation
                     row, col = parse_protocol_move(move)
                     player = 'black' if player_char == 'B' else 'white'
                     
-                    # 找到对应会话并转发消息
+                    logger.info(f"[TCP] Processing MOVE from {opponent_ip}: row={row}, col={col}, player={player}")
+                    
+                    # Find corresponding session and forward the message
                     for sid, session in game_sessions.items():
                         if session.get('opponent_ip') == opponent_ip:
                             socketio.emit('opponent_move', {
-                                'opponent_ip': opponent_ip,
                                 'row': row,
                                 'col': col,
                                 'player': player
                             }, room=sid)
+                            logger.info(f"Sent opponent_move event to sid: {sid}")
                             break
                 
-                elif code == PROTOCOL_CODES["INIT"]:  # 初始化消息
-                    print(f"Received INIT from {opponent_ip}")
-                    # 通知服务器端用户进行第一步移动
+                elif code == PROTOCOL_CODES["INIT"]:  # Initialization message
+                    logger.info(f"Received INIT from {opponent_ip}")
+                    # Notify the server-side user to make the first move
                     for sid, session in game_sessions.items():
                         if session.get('opponent_ip') == opponent_ip and session.get('role') == 'server':
-                            # 通知前端游戏已准备，用户可以进行第一步
+                            # Notify frontend that the game is ready
                             socketio.emit('game_ready', {
                                 'message': 'Game started. Please make your first move as black.',
                                 'player': 'black'
                             }, room=sid)
                             break
                 
-                elif code == PROTOCOL_CODES["END_GAME"]:  # 游戏结束
+                elif code == PROTOCOL_CODES["END_GAME"]:  # Game end
                     winner = 'black' if move == 'B' else 'white'
                     for sid, session in game_sessions.items():
                         if session.get('opponent_ip') == opponent_ip:
                             socketio.emit('game_over', {'winner': winner}, room=sid)
-                            # 清理连接
+                            # Clean up connection
                             del game_sessions[sid]
                             del tcp_connections[opponent_ip]
                             sock.close()
                             break
                 
-                elif code == PROTOCOL_CODES["RESIGN"]:  # 认输
+                elif code == PROTOCOL_CODES["RESIGN"]:  # Resignation
                     for sid, session in game_sessions.items():
                         if session.get('opponent_ip') == opponent_ip:
                             socketio.emit('opponent_resigned', {}, room=sid)
-                            # 清理连接
+                            # Clean up connection
                             del game_sessions[sid]
                             del tcp_connections[opponent_ip]
                             sock.close()
                             break
                 
             except Exception as e:
-                print(f"Error processing message from {opponent_ip}: {str(e)}")
-                # 清理断开连接的客户端
+                logger.error(f"Error processing message from {opponent_ip}: {str(e)}")
+                # Clean up disconnected client
                 if opponent_ip in tcp_connections:
                     del tcp_connections[opponent_ip]
-                    sock.close()
+                    try:
+                        sock.close()
+                    except:
+                        pass
                 
-                # 从游戏会话中移除
+                # Remove from game sessions
                 for sid in list(game_sessions.keys()):
                     if game_sessions.get(sid, {}).get('opponent_ip') == opponent_ip:
                         del game_sessions[sid]
@@ -259,19 +281,19 @@ threading.Thread(target=tcp_listener_thread, daemon=True).start()
 # ======= SocketIO Event Handlers =======
 @socketio.on('connect')
 def handle_connect():
-    """处理新客户端连接"""
+    """Handle new client connection"""
     sid = request.sid
-    print(f"Client connected: {sid}")
-    # 发送本地IP给前端
+    logger.info(f"Client connected: {sid}")
+    # Send local IP to frontend
     socketio.emit('local_ip', {'ip': get_local_ip()}, room=sid)
 
 @socketio.on('disconnect')
 def handle_disconnect():
-    """处理客户端断开连接"""
+    """Handle client disconnection"""
     sid = request.sid
-    print(f"Client disconnected: {sid}")
+    logger.info(f"Client disconnected: {sid}")
     
-    # 清理断开连接的会话
+    # Clean up disconnected sessions
     if sid in game_sessions:
         opponent_ip = game_sessions[sid].get('opponent_ip')
         if opponent_ip and opponent_ip in tcp_connections:
@@ -282,153 +304,120 @@ def handle_disconnect():
             del tcp_connections[opponent_ip]
         del game_sessions[sid]
     
-    # 如果服务器正在运行，停止它
+    # If server is running, stop it
     if server_running:
         stop_tcp_server()
 
 @socketio.on('start_server')
 def handle_start_server():
-    """处理启动服务器请求"""
-    print("Received start server command")
-    # 在新线程中启动TCP服务器
+    """Handle start server request"""
+    logger.info("Received start server command")
+    # Start TCP server in a new thread
     server_thread = threading.Thread(target=start_tcp_server)
     server_thread.daemon = True
     server_thread.start()
 
 @socketio.on('stop_server')
 def handle_stop_server():
-    """处理停止服务器请求"""
-    print("Received stop server command")
+    """Handle stop server request"""
+    logger.info("Received stop server command")
     stop_tcp_server()
 
-# 添加缺失的关键事件处理器
 @socketio.on('set_game_session')
 def handle_set_game_session(data):
-    """设置游戏会话（角色和对手）"""
+    """Set game session (role and opponent)"""
     sid = request.sid
     role = data.get('role')
     opponent_ip = data.get('opponent_ip')
     
-    print(f"Setting game session: sid={sid}, role={role}, opponent={opponent_ip}")
+    logger.info(f"Setting game session: sid={sid}, role={role}, opponent={opponent_ip}")
     
     if not role:
-        print("Error: Missing role")
+        logger.error("Error: Missing role")
         return
     
     if role == 'server' and not opponent_ip:
-        # 服务器模式，等待客户端连接
+        # Server mode, waiting for client connection
         game_sessions[sid] = {'role': role, 'opponent_ip': None}
         socketio.emit('connection_waiting', {}, room=sid)
         return
     
     if role == 'client' and not opponent_ip:
-        print("Error: Client role requires opponent IP")
+        logger.error("Error: Client role requires opponent IP")
         socketio.emit('connection_failed', {
             'message': "Client role requires opponent IP"
         }, room=sid)
         return
     
     try:
-        # 建立连接
+        # Establish connection
         sock = start_connection(role, SERVER_IP_ADDRESS=opponent_ip)
         if sock:
             tcp_connections[opponent_ip] = sock
             game_sessions[sid] = {'role': role, 'opponent_ip': opponent_ip}
             
-            # 客户端发送初始化消息
+            # Client sends initialization message
             if role == 'client':
                 send_message(sock, PROTOCOL_CODES["INIT"])
-                print(f"Sent INIT message to {opponent_ip}")
-                # 通知前端用户是白棋
+                logger.info(f"Sent INIT message to {opponent_ip}")
+                # Notify frontend that the user is white
                 socketio.emit('set_player_color', {'color': 'white'}, room=sid)
-            else:  # 服务器端
-                # 通知前端用户是黑棋
+            else:  # Server side
+                # Notify frontend that the user is black
                 socketio.emit('set_player_color', {'color': 'black'}, room=sid)
             
             socketio.emit('connection_established', {'server_ip': opponent_ip}, room=sid)
-            print(f"Connection established: {sid} -> {opponent_ip}")
+            logger.info(f"Connection established: {sid} -> {opponent_ip}")
         else:
+            logger.error(f"Failed to connect to opponent {opponent_ip}")
             socketio.emit('connection_failed', {
                 'message': f"Failed to connect to opponent {opponent_ip}, please verify IP address"
             }, room=sid)
     except Exception as e:
-        print(f"Error connecting to opponent: {str(e)}")
-        socketio.emit('connection_failed', {
-            'message': f"Connection error: {str(e)}"
-        }, room=sid)
-
-@socketio.on('accept_client_connection')
-def handle_accept_connection(data):
-    """服务器接受客户端连接"""
-    sid = request.sid
-    opponent_ip = data.get('opponent_ip')
-    
-    if not opponent_ip:
-        print("Error: Missing opponent IP")
-        return
-    
-    try:
-        # 建立连接
-        sock = start_connection('server', SERVER_IP_ADDRESS=opponent_ip)
-        if sock:
-            tcp_connections[opponent_ip] = sock
-            # 更新会话
-            if sid in game_sessions:
-                game_sessions[sid]['opponent_ip'] = opponent_ip
-            else:
-                game_sessions[sid] = {'role': 'server', 'opponent_ip': opponent_ip}
-            
-            # 通知前端用户是黑棋
-            socketio.emit('set_player_color', {'color': 'black'}, room=sid)
-            
-            socketio.emit('connection_established', {'server_ip': get_local_ip()}, room=sid)
-            print(f"Client connection accepted: {sid} -> {opponent_ip}")
-        else:
-            socketio.emit('connection_failed', {
-                'message': f"Failed to accept connection from {opponent_ip}"
-            }, room=sid)
-    except Exception as e:
-        print(f"Error accepting connection: {str(e)}")
+        logger.error(f"Error connecting to opponent: {str(e)}")
         socketio.emit('connection_failed', {
             'message': f"Connection error: {str(e)}"
         }, room=sid)
 
 @socketio.on('send_move')
 def handle_send_move(data):
-    """处理前端发送的移动"""
+    """Handle send move from frontend"""
     sid = request.sid
+    logger.info(f"[SEND_MOVE] Received move from {sid}: data={data}")
+    
     if sid not in game_sessions:
-        print(f"Error: No game session for sid={sid}")
+        logger.error(f"Error: No game session for sid={sid}")
         return
     
     session = game_sessions[sid]
     opponent_ip = session.get('opponent_ip')
     if not opponent_ip or opponent_ip not in tcp_connections:
-        print(f"Error: Not connected to opponent for sid={sid}")
+        logger.error(f"Error: Not connected to opponent for sid={sid}")
         return
     
-    # 获取移动数据
+    # Get move data
     row = data.get('row')
     col = data.get('col')
     player = data.get('player')  # 'black' or 'white'
+    is_first_move = data.get('isFirstMove', False)
     
     try:
         sock = tcp_connections[opponent_ip]
         
-        # 转换为协议格式
+        # Convert to protocol format
         move_str = convert_move_to_protocol(row, col)
         player_char = 'B' if player == 'black' else 'W'
         
-        # 发送移动消息
+        # Send move message
         send_message(sock, PROTOCOL_CODES["MOVE"], move_str, player_char)
-        print(f"Sent MOVE to {opponent_ip}: {move_str} ({player_char})")
+        logger.info(f"[SEND_MOVE] Sent MOVE to {opponent_ip}: move={move_str}, player={player_char}")
         
-        # 特殊处理：如果是服务器的第一步移动，通知游戏开始
-        if player == 'black' and game_sessions[sid]['role'] == 'server' and data.get('is_first_move'):
+        # Special handling: If it's the first move of the server, notify that the game has started
+        if is_first_move and player == 'black' and game_sessions[sid]['role'] == 'server':
             socketio.emit('game_started', {'player': 'black'}, room=sid)
         
     except Exception as e:
-        print(f"Error sending move: {str(e)}")
+        logger.error(f"Error sending move: {str(e)}")
 
 @socketio.on('game_started')
 def handle_game_started(data):

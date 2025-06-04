@@ -50,6 +50,7 @@ const Board = ({
     if (gameMode !== 'online' || !socket) return;
     
     const handleOpponentMove = (data) => {
+      console.log('[FRONTEND] Received opponent move:', data);
       const { row, col, player } = data;
       
       const result = GameHandlers[gameMode].handleMove(board, row, col, player);
@@ -67,7 +68,6 @@ const Board = ({
         const newScores = calculateScore(result.newBoard);
         setScores(newScores);
         setCurrentPlayer(player === 'black' ? 'white' : 'black');
-        setIsMyTurn(true);
       }, 300);
     };
     
@@ -192,14 +192,19 @@ const Board = ({
     if (!result) return;
 
     if (gameMode === 'online' && socket && peerIP) {
+      const isFirstMove = scores.black === 2 && scores.white === 2; // 判断是否是游戏开始的第一次移动
+      console.log(`[FRONTEND] Sending move: row=${row}, col=${col}, player=${currentPlayer}, isFirstMove=${isFirstMove}`);
+      
+      // 发送移动消息
       socket.emit('send_move', {
         row: row,
         col: col,
-        player: currentPlayer
+        player: currentPlayer,
+        isFirstMove: isFirstMove
       });
       
-      // 服务器发送第一步后通知游戏开始
-      if (role === 'server' && currentPlayer === 'black') {
+      // 服务器发送第一步后通知游戏开始（如果是服务器第一步）
+      if (isFirstMove && role === 'server' && currentPlayer === 'black') {
         socket.emit('game_started', { player: 'black' });
       }
     }
@@ -207,9 +212,7 @@ const Board = ({
     // 设置翻转动画
     setBoard(prev => {
       const temp = prev.map(r => [...r]);
-      result.flippedCells.forEach(([x, y]) => {
-        temp[x][y] = 'flipping';
-      });
+      result.flippedCells.forEach(([x, y]) => temp[x][y] = 'flipping');
       temp[row][col] = 'flipping';
       return temp;
     });
