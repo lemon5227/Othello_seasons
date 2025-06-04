@@ -1,6 +1,6 @@
 import { FaMicrophone } from 'react-icons/fa';
 import React, { useState } from 'react';
-import { GameHandlers } from './gameLogic';
+import { GameHandlers, calculateScore } from './gameLogic';
 import { BASE_URL } from '../config';
 
 const Controls = ({ 
@@ -13,80 +13,84 @@ const Controls = ({
   gameMode // 添加gameMode属性
 }) => {
   const [isListening, setIsListening] = useState(false);
-  const [error, setError] = useState(null);  
-
+  const [error, setError] = useState(null);
+  
   const handleVoiceCommand = async () => {  
+    if (isListening) return; // 防止重复触发
+    
     setIsListening(true);
     setError(null);
     
     try {
+      console.log("[Voice] Starting voice recognition...");
       const response = await fetch(`${BASE_URL}/speech/move`, {
-        method: 'POST'
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          board: board,
+          currentPlayer: currentPlayer
+        })
       });
-      
-      if (!response.ok) {
-        throw new Error(`Request failed (${response.status})`);
+        if (!response.ok) {
+        throw new Error(`Voice recognition failed (${response.status})`);
       }
 
       const data = await response.json();
+      console.log("[Voice] Server response:", data);
       
-      if (!data.valid) {
-        throw new Error('Invalid move command');
+      if (!data.success) {
+        throw new Error(data.error || 'Invalid voice command');
       }
-      
+
       const { row, col } = data.position;
-      
+      console.log("[Voice] Received position:", { row, col });
+
       // 检查移动是否有效
-      const validMoves = GameHandlers[gameMode].handleMove(board, row, col, currentPlayer);
-      if (!validMoves) {
-        throw new Error('Invalid move for current position');
+      const result = GameHandlers[gameMode].handleMove(board, row, col, currentPlayer);      if (!result) {
+        throw new Error('Invalid move position');
       }
-      
-      // 应用移动
-      const result = GameHandlers[gameMode].handleMove(board, row, col, currentPlayer);
-      if (!result) return;
+
+      console.log("[Voice] Move is valid, applying changes...");
       
       // 设置翻转动画
       setBoard(prev => {
         const temp = prev.map(r => [...r]);
         result.flippedCells.forEach(([x, y]) => {
           temp[x][y] = 'flipping';
+          console.log(`[Voice] Flipping cell at ${x},${y}`);
         });
         temp[row][col] = 'flipping';
         return temp;
       });
       
+      // 应用最终状态
       setTimeout(() => {
         setBoard(result.newBoard);
-        setScores(calculateScore(result.newBoard));
+        const newScores = calculateScore(result.newBoard);
+        setScores(newScores);
         setCurrentPlayer(result.nextPlayer);
+        console.log("[Voice] Move completed successfully");
       }, 300);
       
     } catch (err) {
-      setError(err.message || 'Voice command failed');
+      console.error("[Voice] Error:", err);
+      setError(err.message || 'voice command failed');
     } finally {
       setIsListening(false);
     }
-  };
-  
-  const calculateScore = (board) => {
-    let black = 0, white = 0;
-    board.forEach(row => row.forEach(cell => {
-      if (cell === 'black' || cell === 'flipping-black') black++;
-      if (cell === 'white' || cell === 'flipping-white') white++;
-    }));
-    return { black, white };
   };
 
   return (
     <div className="controls-container">
       <button onClick={onReset}>
-        Reset Game
+        reset game
       </button>
       
       <button
         className={`voice-control ${isListening ? 'listening' : ''}`}
-        onClick={handleVoiceCommand}  
+        onClick={handleVoiceCommand}
         disabled={isListening}
       >
         <FaMicrophone style={{ 
@@ -95,7 +99,7 @@ const Controls = ({
           marginRight: 8,
           color: isListening ? '#ff0000' : '#fff' 
         }}/>
-        {isListening ? 'Listening...' : 'Voice Move'}
+        {isListening ? 'listening...' : 'voice recognition'}
       </button>
       
       {error && <div className="error-message">{error}</div>}

@@ -1,13 +1,18 @@
-import socket
-import threading
-import time
-import select
-import logging
 from datetime import datetime
 from flask import Flask, jsonify, request
 from flask_socketio import SocketIO, emit
 from flask_cors import CORS
+import socket
+import logging
+import threading
+import time
 import os
+import json
+import select
+
+# 导入自定义模块
+from audio_processing.voice_recognition import take_command
+from game_logic.IA import get_ai_move_from_json
 
 # 配置日志
 logging.basicConfig(level=logging.INFO, 
@@ -50,33 +55,46 @@ socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 def handle_speech_request():
     """处理语音移动识别请求"""
     logger.info("Handling speech request")
-    # 这里简化处理，实际应该调用您的take_command函数
-    # result = take_command()
-    # 模拟结果
-    result = {"success": True, "command": "C4"}
-    
-    if result["success"]:
-        try:
-            # 将类似 "C4" 的命令转换为 (row, col)
-            col = ord(result["command"][0].upper()) - ord('A')
-            row = int(result["command"][1]) - 1
-            return jsonify({
-                "valid": True,
-                "position": {"row": row, "col": col},
-                "raw": result["command"]
-            })
-        except Exception as e:
-            logger.error(f"Coordinate conversion failed: {str(e)}")
+    try:
+        # 调用语音识别模块
+        result = take_command()
+        
+        if result["success"]:
+            try:
+                # 将类似 "C4" 的命令转换为 (row, col)
+                command = result["command"].strip().upper()
+                if len(command) != 2 or not command[0].isalpha() or not command[1].isdigit():
+                    raise ValueError("Invalid command format")
+                
+                col = ord(command[0]) - ord('A')
+                row = int(command[1]) - 1
+                
+                if not (0 <= row < 8 and 0 <= col < 8):
+                    raise ValueError("Position out of bounds")
+                
+                return jsonify({
+                    "valid": True,
+                    "position": {"row": row, "col": col},
+                    "raw": command
+                })
+            except Exception as e:
+                logger.error(f"Command processing failed: {str(e)}")
+                return jsonify({
+                    "valid": False,
+                    "error": f"Invalid command format: {str(e)}"
+                }), 400
+        else:
+            logger.error(f"Speech recognition failed: {result.get('error', 'Unknown error')}")
             return jsonify({
                 "valid": False,
-                "error": f"Coordinate conversion failed: {str(e)}"
+                "error": result.get('error', 'Speech recognition failed')
             }), 400
-    else:
-        logger.error(f"Speech recognition error: {result['error']}")
+    except Exception as e:
+        logger.error(f"Speech processing error: {str(e)}")
         return jsonify({
             "valid": False,
-            "error": result["error"]
-        }), 400
+            "error": f"Speech processing error: {str(e)}"
+        }), 500
 
 @app.route('/ai/move', methods=['POST','OPTIONS'])
 def handle_ai_move_http():
@@ -85,20 +103,21 @@ def handle_ai_move_http():
         return jsonify({"message": "CORS preflight passed"}), 200
     
     logger.info("Handling AI move request")
-    # 这里简化处理，实际应该调用您的get_ai_move_from_json函数
-    # data = request.json
-    # move = get_ai_move_from_json(data)
-    
-    # 模拟返回一个移动
-    move = (2, 3)  # 行，列
-    
-    if move:
-        row, col = move
-        logger.info(f"AI move calculated: row={row}, col={col}")
-        return jsonify({"row": row, "col": col})
-    else:
-        logger.warning("AI move calculation failed")
-        return jsonify({"row": None, "col": None}), 400
+    try:
+        data = request.json
+        # 调用IA.py中的AI逻辑
+        move = get_ai_move_from_json(data)
+        
+        if move:
+            row, col = move
+            logger.info(f"AI move calculated: row={row}, col={col}")
+            return jsonify({"row": row, "col": col})
+        else:
+            logger.warning("AI move calculation failed")
+            return jsonify({"row": None, "col": None}), 400
+    except Exception as e:
+        logger.error(f"AI move error: {str(e)}")
+        return jsonify({"error": str(e)}), 500
 
 @app.route('/api/health')
 def health_check():
