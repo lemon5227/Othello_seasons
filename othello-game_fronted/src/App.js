@@ -11,6 +11,7 @@ import leafImg from './assets/leaf.png';
 import snowImg from './assets/snowflake.png';
 import Particles from "@tsparticles/react";
 import { loadFireworksPreset } from "@tsparticles/preset-fireworks";
+import { FaBorderNone } from "react-icons/fa";
 
 function App() {
   const [gameMode, setGameMode] = useState(null);
@@ -22,7 +23,7 @@ function App() {
   const [localIP, setLocalIP] = useState('');
   const [peerIP, setPeerIP] = useState('');
   const [role, setRole] = useState(null); // 初始化为null
-  const [season, setSeason] = useState('summer');
+  const [season, setSeason] = useState('spring');
   const [serverStatus, setServerStatus] = useState('not_started'); // 'not_started', 'starting', 'listening', 'connected'
   const [connectionStatus, setConnectionStatus] = useState('disconnected'); // 'disconnected', 'connecting', 'connected'
   const [playerColor, setPlayerColor] = useState(null); // 存储玩家颜色
@@ -217,48 +218,84 @@ function App() {
 
   useEffect(() => {
     const canvas = document.getElementById('falling-elements');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    let width = canvas.width = window.innerWidth;
-    let height = canvas.height = window.innerHeight;
+    const sandContainer = document.getElementById('sand-container');
 
-    // Choix de l’image selon la saison
-    let img = new window.Image();
-    if (season === 'summer' || season === 'spring') img.src = flowerImg;
-    else if (season === 'autumn') img.src = leafImg;
-    else img.src = snowImg;
-
-    const elements = [];
-    const elementCount = 40;
-    for (let i = 0; i < elementCount; i++) {
-      elements.push({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        speed: 1 + Math.random() * 2,
-        size: 32 + Math.random() * 32,
-        angle: Math.random() * 2 * Math.PI,
-        angularSpeed: (Math.random() - 0.5) * 0.02
-      });
-    }
-
-    let animationId;
-    function animate() {
-      ctx.clearRect(0, 0, width, height);
-      for (let el of elements) {
-        el.y += el.speed;
-        el.angle += el.angularSpeed;
-        if (el.y > height) {
-          el.y = -el.size;
-          el.x = Math.random() * width;
+    if (season === 'summer') {
+      // Afficher les grains de sable
+      if (sandContainer) {
+        sandContainer.innerHTML = ''; // Clear previous elements
+        sandContainer.style.display = 'block'; // Show sand container
+        canvas.style.display = 'none'; // Hide canvas
+        for (let i = 0; i < 100; i++) {
+          const sandGrain = document.createElement('div');
+          sandGrain.className = 'sand-grain';
+          sandGrain.style.left = `${Math.random() * 100}vw`; // Random horizontal position
+          sandGrain.style.animationDelay = `${Math.random() * 5}s`; // Random delay
+          sandContainer.appendChild(sandGrain);
         }
-        ctx.save();
-        ctx.translate(el.x, el.y);
-        ctx.rotate(el.angle);
-        ctx.drawImage(img, -el.size / 2, -el.size / 2, el.size, el.size);
-        ctx.restore();
       }
-      animationId = requestAnimationFrame(animate);
+    } else {
+      // Afficher les animations pour les autres saisons
+      if (sandContainer) sandContainer.style.display = 'none'; // Hide sand container
+      if (canvas) {
+        canvas.style.display = 'block'; // Show canvas
+        const ctx = canvas.getContext('2d');
+        let width = (canvas.width = window.innerWidth);
+        let height = (canvas.height = window.innerHeight);
+
+        // Choix de l’image selon la saison
+        let img = new window.Image();
+        if (season === 'spring') img.src = flowerImg;
+        else if (season === 'autumn') img.src = leafImg;
+        else img.src = snowImg;
+
+        const elements = [];
+        const elementCount = 40;
+        for (let i = 0; i < elementCount; i++) {
+          elements.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+          });
+        }
+
+        // Dessiner les éléments (logique existante)
+      }
     }
+
+    useEffect(() => {
+      const canvas = document.getElementById('falling-elements');
+      const sandContainer = document.getElementById('sand-container');
+  
+      if (season === 'summer') {
+        // Show sand grains
+        if (sandContainer) {
+          sandContainer.innerHTML = ''; // Clear previous elements
+          sandContainer.style.display = 'block'; // Show sand container
+          canvas.style.display = 'none'; // Hide canvas
+          for (let i = 0; i < 100; i++) {
+            const sandGrain = document.createElement('div');
+            sandGrain.className = 'sand-grain';
+            sandGrain.style.left = `${Math.random() * 100}vw`; // Random horizontal position
+            sandGrain.style.animationDelay = `${Math.random() * 5}s`; // Random delay
+            sandContainer.appendChild(sandGrain);
+          }
+        }
+      } else {
+        // Show animations for other seasons
+        if (sandContainer) sandContainer.style.display = 'none'; // Hide sand container
+        if (canvas) {
+          canvas.style.display = 'block'; // Show canvas
+          const ctx = canvas.getContext('2d');
+          const width = (canvas.width = window.innerWidth); // Define width
+          const height = (canvas.height = window.innerHeight); // Define height
+  
+          // Example: Clear the canvas
+          ctx.clearRect(0, 0, width, height);
+  
+          // Add your drawing logic here
+        }
+      }
+    }, [season]);
 
     img.onload = animate;
 
@@ -362,6 +399,7 @@ function App() {
 
   return (
     <div className={`App season-${season}`}>
+      <div id="sand-container"></div>
       <canvas id="falling-elements"></canvas>
       <img src="logo_othello.png" alt="Logo Othello" className="logo"></img>
       <h1 className="game-title">Nature's Othello</h1>
@@ -373,10 +411,10 @@ function App() {
           onChange={e => setSeason(e.target.value)}
           className="season-dropdown"
         >
+          <option value="spring">🌸 Spring</option>
           <option value="summer">☀️ Summer</option>
           <option value="autumn">🍂 Autumn</option>
           <option value="winter">❄️ Winter</option>
-          <option value="spring">🌸 Spring</option>
         </select>
       </div>
 
@@ -434,8 +472,14 @@ function App() {
           }}
         />
       )}
+      <div id="background">
+</div>
+
     </div>
+    
   );
+
+  
 }
 
 export default App;
