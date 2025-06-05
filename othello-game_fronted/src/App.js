@@ -9,6 +9,7 @@ import { BASE_URL } from './config';
 import flowerImg from './assets/flower.png';
 import leafImg from './assets/leaf.png';
 import snowImg from './assets/snowflake.png';
+import cocoImg from './assets/coco.png';
 import Particles from "@tsparticles/react";
 import { loadFireworksPreset } from "@tsparticles/preset-fireworks";
 
@@ -27,6 +28,7 @@ function App() {
   const [connectionStatus, setConnectionStatus] = useState('disconnected'); // 'disconnected', 'connecting', 'connected'
   const [playerColor, setPlayerColor] = useState(null); // 存储玩家颜色
   const [showFireworks, setShowFireworks] = useState(false);
+  const [enableAI, setEnableAI] = useState(false); // 添加AI辅助状态
 
   // 重置游戏功能
   const resetGame = () => {
@@ -147,6 +149,75 @@ function App() {
     }
   }, [gameMode, role]);
 
+  // 在线游戏状态处理
+  useEffect(() => {
+    if (gameMode === 'online' && connectionStatus === 'connected' && playerColor) {
+      setShowOnlineSetup(false);
+      setCurrentPlayer('black'); // 黑色始终先行
+      resetGame();
+    }
+  }, [gameMode, connectionStatus, playerColor]);
+
+  // Socket事件监听设置
+  useEffect(() => {
+    if (gameMode === 'online' && socket) {
+      // 监听来自后端的各种事件
+      socket.on('local_ip', (data) => {
+        setLocalIP(data.ip);
+      });
+
+      socket.on('server_started', (data) => {
+        setServerStatus('listening');
+        console.log('Server started with IP:', data.ip);
+        console.log('Server listening for connections...');
+      });
+
+      socket.on('server_error', (data) => {
+        alert(`Server start failed: ${data.message}`);
+        setServerStatus('not_started');
+        setConnectionStatus('disconnected');
+      });
+
+      socket.on('client_connected', (data) => {
+        console.log('Client connected:', data.client_ip);
+        setServerStatus('connected');
+        if (role === 'server') {
+          setPlayerColor('black');  // 服务器永远是黑色
+        }
+      });
+
+      socket.on('set_player_color', handleSetPlayerColor);
+      
+      socket.on('connection_established', (data) => {
+        console.log('Connected to server at:', data.server_ip);
+        setConnectionStatus('connected');
+        if (role === 'client') {
+          setPlayerColor('white');  // 客户端永远是白色
+        }
+      });
+      
+      socket.on('connection_failed', (data) => {
+        alert(`Connection failed: ${data.message}`);
+        setConnectionStatus('disconnected');
+      });
+      
+      socket.on('opponent_move', (data) => {
+        console.log('Received opponent move:', data);
+      });
+
+      return () => {
+        socket.off('local_ip');
+        socket.off('server_started');
+        socket.off('server_error');
+        socket.off('client_connected');
+        socket.off('set_player_color');
+        socket.off('connection_established');
+        socket.off('connection_failed');
+        socket.off('opponent_move');
+      };
+    }
+  }, [gameMode, socket, role]);
+
   // 开始在线游戏
   const startOnlineGame = () => {
     if (socket) {
@@ -225,7 +296,7 @@ function App() {
     // Choix de l’image selon la saison
     let img = new window.Image();
     if (season === 'spring') img.src = flowerImg;
-    else if (season === 'summer') img.src = ''; //no image for summer
+    else if (season === 'summer') img.src = cocoImg;
     else if (season === 'autumn') img.src = leafImg;
     else img.src = snowImg;
 
@@ -276,15 +347,23 @@ function App() {
     };
   }, [season]);
 
-  // 渲染在线设置UI
-  const renderOnlineSetup = () => (
+  // 渲染在线设置UI 
+   const renderOnlineSetup = () => (
     <div className="online-setup">
       <h2>Online Game Setup</h2>
       
       <div className="ip-info">
         <label>Your IP: <strong>{localIP}</strong></label>
+      </div>      <div className="ai-control">
+        <label className="ai-label">
+          <input 
+            type="checkbox" 
+            checked={enableAI} 
+            onChange={(e) => setEnableAI(e.target.checked)}
+          />
+          Let AI Play This Game
+        </label>
       </div>
-      
       {role === 'client' && (
         <div className="server-input">
           <label>Server IP Address:</label>
@@ -401,7 +480,8 @@ function App() {
             socket={socket}
             peerIP={peerIP}
             role={role}
-            playerColor={playerColor} // 传递玩家颜色
+            playerColor={playerColor}
+            enableAI={enableAI} // 传递AI辅助状态
           />
           
           <Controls
