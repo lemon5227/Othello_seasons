@@ -13,7 +13,7 @@ def start_connection(role, SERVER_IP_ADDRESS=None):
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-          if role == 'server':
+        if role == 'server':
             # Server mode
             sock.bind(('0.0.0.0', PORT))
             sock.listen(1)
