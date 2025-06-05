@@ -9,6 +9,7 @@ import { BASE_URL } from './config';
 import flowerImg from './assets/flower.png';
 import leafImg from './assets/leaf.png';
 import snowImg from './assets/snowflake.png';
+import cocoImg from './assets/coco.png';
 import Particles from "@tsparticles/react";
 import { loadFireworksPreset } from "@tsparticles/preset-fireworks";
 
@@ -295,7 +296,7 @@ function App() {
     // Choix de l’image selon la saison
     let img = new window.Image();
     if (season === 'spring') img.src = flowerImg;
-    else if (season === 'summer') img.src = ''; //no image for summer
+    else if (season === 'summer') img.src = cocoImg;
     else if (season === 'autumn') img.src = leafImg;
     else img.src = snowImg;
 
