@@ -353,7 +353,6 @@ function App() {
   );
 
   useEffect(() => {
-    // Détection simple : toutes les cases sont remplies
     const total = scores.black + scores.white;
     if (total === 64) {
       setShowFireworks(true);
