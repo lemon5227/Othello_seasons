@@ -8,7 +8,7 @@ import Cell from './Cell';
 import '../styles/Board.css';
 import { BASE_URL } from '../config';
 
-const debug = true; // 调试模式开关
+const debug = true; // debug swtich
 
 const Board = ({ 
   gameMode,
@@ -20,8 +20,9 @@ const Board = ({
   setScores,
   socket,
   peerIP,
-  role,  // 接收角色属性
-  playerColor // 接收玩家颜色
+  role,  // role of the player (e.g., 'host' or 'guest')
+  playerColor, // color of the player ('black' or 'white')
+  enableAI // 是否启用AI辅助
 }) => {
   const [validMoves, setValidMoves] = useState([]);
   const [winner, setWinner] = useState(null);
@@ -29,7 +30,7 @@ const Board = ({
   const [aiMoveRequested, setAiMoveRequested] = useState(false);
   const aiProcessing = useRef(false);
 
-  // 更新有效移动和检查游戏状态
+  // update valid moves and check for game end conditions
   useEffect(() => {
     const moves = getValidMoves(board, currentPlayer);
     setValidMoves(moves);
@@ -48,7 +49,7 @@ const Board = ({
     }
   }, [board, currentPlayer]); 
 
-  // 处理对手移动
+  // handle opponent's move in online mode
   useEffect(() => {
     if (gameMode !== 'online' || !socket) return;
     
@@ -62,7 +63,7 @@ const Board = ({
         return;
       }
       
-      // 设置翻转动画
+      // filp cells for animation
       setBoard(prev => {
         const temp = prev.map(r => [...r]);
         result.flippedCells.forEach(([x, y]) => temp[x][y] = 'flipping');
@@ -70,7 +71,6 @@ const Board = ({
         return temp;
       });
       
-      // 应用移动结果
       setTimeout(() => {
         setBoard(result.newBoard);
         const newScores = calculateScore(result.newBoard);
@@ -87,10 +87,10 @@ const Board = ({
     };
   }, [board, gameMode, socket, setBoard, setScores, setCurrentPlayer]);
 
-  // 确定回合 - 修复后的逻辑
+  // update turn state based on game mode and player color
   useEffect(() => {
     if (gameMode === 'online' && playerColor) {
-      // 在线模式：只有当前玩家颜色和当前回合颜色匹配时才是我的回合
+      // online mode: only update turn state if player color is set
       const myTurn = currentPlayer === playerColor;
       setIsMyTurn(myTurn);
       
@@ -101,7 +101,7 @@ const Board = ({
         console.log(`Is My Turn: ${myTurn}`);
       }
     } else {
-      // 本地模式或AI模式：总是我的回合
+      // local or AI mode: always set to true
       setIsMyTurn(true);
     }
   }, [gameMode, playerColor, currentPlayer]);
@@ -121,17 +121,17 @@ const Board = ({
     }
   }, [gameMode, role, playerColor, currentPlayer, isMyTurn]);
 
-  // 检查是否需要AI移动
+  // check if AI move is needed
   useEffect(() => {
     if (gameMode === 'ai' && currentPlayer === 'white' && !winner) {
-      // 只有在未请求AI移动且AI未处理时才触发
+      // only request AI move if it's white's turn and no winner yet
       if (!aiMoveRequested && !aiProcessing.current) {
         setAiMoveRequested(true);
       }
     }
   }, [gameMode, currentPlayer, winner, board, aiMoveRequested]);
 
-  // AI移动逻辑
+  // ai move handling
   useEffect(() => {
     const fetchAIMove = async () => {
       if (!aiMoveRequested || aiProcessing.current) return;
@@ -261,14 +261,62 @@ const Board = ({
     }, 300);
   };
 
+  // AI自动下棋功能
+  useEffect(() => {
+    const autoAIMove = async () => {
+      if (!enableAI || !isMyTurn || gameMode !== 'online') return;
+      
+      try {
+        console.log("[AI] Starting AI move calculation...");
+        // Convert board to numeric format for AI
+        const aiBoard = board.map(row => 
+          row.map(cell => {
+            if (cell === 'black') return 1;
+            if (cell === 'white') return -1;
+            return 0;
+          })
+        );
+    
+        const response = await fetch(`${BASE_URL}/ai/move`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            board: aiBoard,
+            player: playerColor === 'black' ? 1 : -1
+          })
+        });
+    
+        const moveData = await response.json();
+        console.log("[AI] Received move:", moveData);
+        
+        if (moveData.row !== null && moveData.col !== null) {
+          // 验证这是一个有效的移动
+          if (validMoves.some(([r, c]) => r === moveData.row && c === moveData.col)) {
+            console.log("[AI] Executing move...");
+            // 自动执行移动
+            handleCellClick(moveData.row, moveData.col);
+          }
+        }
+      } catch (error) {
+        console.error("[AI] Error executing move:", error);
+      }
+    };
+
+    // 添加随机延迟使AI移动看起来更自然
+    if (enableAI && isMyTurn) {
+      const delay = Math.random() * 1000 + 500; // 500-1500ms的随机延迟
+      const timeoutId = setTimeout(autoAIMove, delay);
+      return () => clearTimeout(timeoutId);
+    }
+  }, [board, currentPlayer, enableAI, isMyTurn, gameMode, playerColor, validMoves]);
+
   return (
     <div className="board-container">
       <h2>Current Player: {currentPlayer}</h2>
-      
-      {gameMode === 'online' && playerColor && (
+        {gameMode === 'online' && playerColor && (
         <div>
-          <h3>You are: {playerColor} ({role})</h3>
-          <h3>Status: {isMyTurn ? 'Your turn' : 'Opponent\'s turn'}</h3>
+          <h3>You are: {playerColor} ({role}) {enableAI ? '(AI Controlled)' : ''}</h3>
+          <h3>Status: {isMyTurn ? (enableAI ? 'AI thinking...' : 'Your turn') : 'Opponent\'s turn'}</h3>
         </div>
       )}
       
@@ -300,7 +348,7 @@ const Board = ({
                   onClick={() => handleCellClick(rowIndex, colIndex)}
                   isHint={validMoves.some(([r, c]) => r === rowIndex && c === colIndex)}
                   hintColor={currentPlayer}
-                  disabled={gameMode === 'online' && !isMyTurn}
+                  disabled={gameMode === 'online' && (!isMyTurn || enableAI)}
                 />
               ))}
             </div>

@@ -27,6 +27,7 @@ function App() {
   const [connectionStatus, setConnectionStatus] = useState('disconnected'); // 'disconnected', 'connecting', 'connected'
   const [playerColor, setPlayerColor] = useState(null); // 存储玩家颜色
   const [showFireworks, setShowFireworks] = useState(false);
+  const [enableAI, setEnableAI] = useState(false); // 添加AI辅助状态
 
   // 重置游戏功能
   const resetGame = () => {
@@ -276,15 +277,23 @@ function App() {
     };
   }, [season]);
 
-  // 渲染在线设置UI
-  const renderOnlineSetup = () => (
+  // 渲染在线设置UI 
+   const renderOnlineSetup = () => (
     <div className="online-setup">
       <h2>Online Game Setup</h2>
       
       <div className="ip-info">
         <label>Your IP: <strong>{localIP}</strong></label>
+      </div>      <div className="ai-control">
+        <label className="ai-label">
+          <input 
+            type="checkbox" 
+            checked={enableAI} 
+            onChange={(e) => setEnableAI(e.target.checked)}
+          />
+          Let AI Play This Game
+        </label>
       </div>
-      
       {role === 'client' && (
         <div className="server-input">
           <label>Server IP Address:</label>
@@ -402,7 +411,8 @@ function App() {
             socket={socket}
             peerIP={peerIP}
             role={role}
-            playerColor={playerColor} // 传递玩家颜色
+            playerColor={playerColor}
+            enableAI={enableAI} // 传递AI辅助状态
           />
           
           <Controls
