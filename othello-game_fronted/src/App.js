@@ -148,6 +148,75 @@ function App() {
     }
   }, [gameMode, role]);
 
+  // 在线游戏状态处理
+  useEffect(() => {
+    if (gameMode === 'online' && connectionStatus === 'connected' && playerColor) {
+      setShowOnlineSetup(false);
+      setCurrentPlayer('black'); // 黑色始终先行
+      resetGame();
+    }
+  }, [gameMode, connectionStatus, playerColor]);
+
+  // Socket事件监听设置
+  useEffect(() => {
+    if (gameMode === 'online' && socket) {
+      // 监听来自后端的各种事件
+      socket.on('local_ip', (data) => {
+        setLocalIP(data.ip);
+      });
+
+      socket.on('server_started', (data) => {
+        setServerStatus('listening');
+        console.log('Server started with IP:', data.ip);
+        console.log('Server listening for connections...');
+      });
+
+      socket.on('server_error', (data) => {
+        alert(`Server start failed: ${data.message}`);
+        setServerStatus('not_started');
+        setConnectionStatus('disconnected');
+      });
+
+      socket.on('client_connected', (data) => {
+        console.log('Client connected:', data.client_ip);
+        setServerStatus('connected');
+        if (role === 'server') {
+          setPlayerColor('black');  // 服务器永远是黑色
+        }
+      });
+
+      socket.on('set_player_color', handleSetPlayerColor);
+      
+      socket.on('connection_established', (data) => {
+        console.log('Connected to server at:', data.server_ip);
+        setConnectionStatus('connected');
+        if (role === 'client') {
+          setPlayerColor('white');  // 客户端永远是白色
+        }
+      });
+      
+      socket.on('connection_failed', (data) => {
+        alert(`Connection failed: ${data.message}`);
+        setConnectionStatus('disconnected');
+      });
+      
+      socket.on('opponent_move', (data) => {
+        console.log('Received opponent move:', data);
+      });
+
+      return () => {
+        socket.off('local_ip');
+        socket.off('server_started');
+        socket.off('server_error');
+        socket.off('client_connected');
+        socket.off('set_player_color');
+        socket.off('connection_established');
+        socket.off('connection_failed');
+        socket.off('opponent_move');
+      };
+    }
+  }, [gameMode, socket, role]);
+
   // 开始在线游戏
   const startOnlineGame = () => {
     if (socket) {
