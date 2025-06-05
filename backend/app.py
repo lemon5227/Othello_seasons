@@ -297,6 +297,12 @@ def tcp_message_handler():
                                 session['player_color'] = 'black'
                                 socketio.emit('set_player_color', {'color': 'black'}, room=session_id)
                                 logger.info(f"Server session {session_id} set to black")
+                                
+                            # 通知前端连接已建立
+                            socketio.emit('connection_established', {
+                                'server_ip': session.get('opponent_ip', '')
+                            }, room=session_id)
+                            logger.info(f"Connection established for session {session_id}")
                             
                     # 处理MOVE消息
                     elif code == PROTOCOL_CODES["MOVE"]:
