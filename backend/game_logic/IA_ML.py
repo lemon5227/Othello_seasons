@@ -73,7 +73,7 @@ def train_model_from_saved_data(file="training_data.npy"):
     clf.fit(X, y)
     with open("othello_model.pkl", "wb") as f:
         pickle.dump(clf, f)
-    print("✅ Modèle réentraîné avec", len(X), "exemples.")
+    print("Modèle réentraîné avec", len(X), "exemples")
 
 def load_model():
     with open("othello_model.pkl", "rb") as f:
@@ -103,7 +103,7 @@ def play_othello():
         moves = get_valid_moves(board, player)
 
         if not moves:
-            print(f"{player} cannot play, turn skipped.")
+            print(f"{player} cannot play, turn skipped")
             player = 'O' if player == 'X' else 'X'
             if not get_valid_moves(board, player):
                 break
@@ -116,11 +116,11 @@ def play_othello():
                 model = load_model()
                 continue
             if len(move) != 2 or move[0] not in 'ABCDEFGH' or move[1] not in '12345678':
-                print("Invalid move. Try again.")
+                print("Invalid move")
                 continue
             col, row = ord(move[0]) - ord('A'), int(move[1]) - 1
             if (row, col) not in moves:
-                print("Invalid move. Try again.")
+                print("Invalid move")
                 continue
         else:
             row, col = ai_move(board, player, model)
