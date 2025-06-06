@@ -22,32 +22,31 @@ function App() {
   const [showOnlineSetup, setShowOnlineSetup] = useState(false);
   const [localIP, setLocalIP] = useState('');
   const [peerIP, setPeerIP] = useState('');
-  const [role, setRole] = useState(null); // 初始化为null
+  const [role, setRole] = useState(null);
   const [season, setSeason] = useState('spring');
-  const [serverStatus, setServerStatus] = useState('not_started'); // 'not_started', 'starting', 'listening', 'connected'
-  const [connectionStatus, setConnectionStatus] = useState('disconnected'); // 'disconnected', 'connecting', 'connected'
-  const [playerColor, setPlayerColor] = useState(null); // 存储玩家颜色
+  const [serverStatus, setServerStatus] = useState('not_started'); 
+  const [connectionStatus, setConnectionStatus] = useState('disconnected');
+  const [playerColor, setPlayerColor] = useState(null);
   const [showFireworks, setShowFireworks] = useState(false);
-  const [enableAI, setEnableAI] = useState(false); // 添加AI辅助状态
+  const [enableAI, setEnableAI] = useState(false);
 
-  // 重置游戏功能
+  
   const resetGame = () => {
     const newBoard = initializeBoard();
     setBoard(newBoard);
     
-    // 在线模式：确保正确的初始玩家
+    // ensure correct starting player
     if (gameMode === 'online') {
-      // 黑子永远先行，不管玩家颜色是什么
+      // black moves first
       setCurrentPlayer('black');
     } else {
-      // 本地模式，黑子先行
+      //in local mode too
       setCurrentPlayer('black');
     }
     
     setScores({ black: 2, white: 2 });
   };
 
-  // 启动服务器监听
   const startServer = () => {
     if (socket && role === 'server') {
       setServerStatus('starting');
@@ -58,21 +57,18 @@ function App() {
   const handleSetPlayerColor = (data) => {
     setPlayerColor(data.color);
     console.log(`Set player color to ${data.color}`);
-    
-    // 游戏开始时设置正确的当前玩家
     if (data.color === 'black') {
       setCurrentPlayer('black');
     } else {
       setCurrentPlayer('white');
     }
     
-    // 如果处于服务器监听状态，开始游戏
+    //if server listening: start the game
     if (serverStatus === 'listening') {
       resetGame();
     }
   };
 
-  // 模式选择后自动初始化
   useEffect(() => {
     if (gameMode) {
       if (gameMode === 'online') {
@@ -85,7 +81,6 @@ function App() {
         });
         setSocket(newSocket);
         
-        // 监听来自后端的各种事件
         newSocket.on('local_ip', (data) => {
           setLocalIP(data.ip);
         });
@@ -107,9 +102,9 @@ function App() {
           setServerStatus('connected');
           setShowOnlineSetup(false);
           if (role === 'server') {
-            setPlayerColor('black');  // 服务器永远是黑色
-            setCurrentPlayer('black');  // 黑色先行
-            resetGame();  // 重置游戏状态
+            setPlayerColor('black');  //server always black
+            setCurrentPlayer('black');
+            resetGame();
           }
         });
 
@@ -120,9 +115,9 @@ function App() {
           setShowOnlineSetup(false);
           setConnectionStatus('connected');
           if (role === 'client') {
-            setPlayerColor('white');  // 客户端永远是白色
-            setCurrentPlayer('black');  // 黑色先行
-            resetGame();  // 重置游戏状态
+            setPlayerColor('white');  //client always white
+            setCurrentPlayer('black');
+            resetGame();
           }
         });
         
@@ -139,7 +134,7 @@ function App() {
           newSocket.disconnect();
         };
       } else {
-        // 非在线模式：重置状态
+        //reset game state
         const newBoard = initializeBoard();
         setBoard(newBoard);
         setCurrentPlayer('black');
@@ -149,19 +144,17 @@ function App() {
     }
   }, [gameMode, role]);
 
-  // 在线游戏状态处理
+  //handle online game state
   useEffect(() => {
     if (gameMode === 'online' && connectionStatus === 'connected' && playerColor) {
       setShowOnlineSetup(false);
-      setCurrentPlayer('black'); // 黑色始终先行
+      setCurrentPlayer('black');
       resetGame();
     }
   }, [gameMode, connectionStatus, playerColor]);
 
-  // Socket事件监听设置
   useEffect(() => {
     if (gameMode === 'online' && socket) {
-      // 监听来自后端的各种事件
       socket.on('local_ip', (data) => {
         setLocalIP(data.ip);
       });
@@ -182,7 +175,7 @@ function App() {
         console.log('Client connected:', data.client_ip);
         setServerStatus('connected');
         if (role === 'server') {
-          setPlayerColor('black');  // 服务器永远是黑色
+          setPlayerColor('black');
         }
       });
 
@@ -192,7 +185,7 @@ function App() {
         console.log('Connected to server at:', data.server_ip);
         setConnectionStatus('connected');
         if (role === 'client') {
-          setPlayerColor('white');  // 客户端永远是白色
+          setPlayerColor('white');
         }
       });
       
@@ -218,7 +211,7 @@ function App() {
     }
   }, [gameMode, socket, role]);
 
-  // 开始在线游戏
+  //start online game
   const startOnlineGame = () => {
     if (socket) {
       if (role === 'client' && !peerIP) {
@@ -230,13 +223,13 @@ function App() {
         setConnectionStatus('connecting');
         socket.emit('connect_to_server', { ip: peerIP });
       } else if (role === 'server') {
-        // 服务器模式启动服务器
+        //server mode starts the server
         startServer();
       }
     }
   };
 
-  // 取消在线模式处理
+  //handle canceling online mode
   const handleCancelOnline = () => {
     if (socket) {
       if (role === 'server' && serverStatus !== 'not_started') {
@@ -253,7 +246,7 @@ function App() {
     setPlayerColor(null);
   };
 
-  // 返回模式选择
+  //return to mode selection
   const handleBackToMode = () => {
     if (socket) {
       if (role === 'server' && serverStatus !== 'not_started') {
@@ -293,7 +286,7 @@ function App() {
     let width = canvas.width = window.innerWidth;
     let height = canvas.height = window.innerHeight;
 
-    // Choix de l’image selon la saison
+    //choose image of the season
     let img = new window.Image();
     if (season === 'spring') img.src = flowerImg;
     else if (season === 'summer') img.src = cocoImg;
@@ -347,7 +340,7 @@ function App() {
     };
   }, [season]);
 
-  // 渲染在线设置UI 
+  //render online setup UI
    const renderOnlineSetup = () => (
     <div className="online-setup">
       <h2>Online Game Setup</h2>
@@ -496,7 +489,7 @@ function App() {
             peerIP={peerIP}
             role={role}
             playerColor={playerColor}
-            enableAI={enableAI} // 传递AI辅助状态
+            enableAI={enableAI} //pass AI assistance state
           />
           
           <Controls
