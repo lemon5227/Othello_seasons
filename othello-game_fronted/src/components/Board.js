@@ -20,9 +20,9 @@ const Board = ({
   setScores,
   socket,
   peerIP,
-  role,  // role of the player (e.g., 'host' or 'guest')
+  role,  // role of the player ('sever' or 'guest')
   playerColor, // color of the player ('black' or 'white')
-  enableAI // 是否启用AI辅助
+  enableAI
 }) => {
   const [validMoves, setValidMoves] = useState([]);
   const [winner, setWinner] = useState(null);
@@ -40,7 +40,7 @@ const Board = ({
       const opponentMoves = getValidMoves(board, opponent);
       
       if (opponentMoves.length === 0) {
-        // Game is over - calculate final score
+        // Game is over: calculate final score
         const newScores = calculateScore(board);
         let winner;
         if (newScores.black > newScores.white) {
@@ -121,7 +121,7 @@ const Board = ({
     }
   }, [gameMode, playerColor, currentPlayer]);
 
-  // 显示当前状态（调试）
+
   useEffect(() => {
     if (debug) {
       console.log("Current state:");
@@ -139,7 +139,7 @@ const Board = ({
   // check if AI move is needed
   useEffect(() => {
     if (gameMode === 'ai' && currentPlayer === 'white' && !winner) {
-      // only request AI move if it's white's turn and no winner yet
+      // only request AI move if it's the white's turn and no winner yet
       if (!aiMoveRequested && !aiProcessing.current) {
         setAiMoveRequested(true);
       }
@@ -182,14 +182,14 @@ const Board = ({
         
         const latestValidMoves = getValidMoves(board, currentPlayer);
         console.log(`[FRONTEND] Latest Valid Moves:`, latestValidMoves);
-        // 验证AI移动是否有效
+        
         if (aiRow !== null && aiCol !== null && 
             latestValidMoves.some(([r, c]) => r === aiRow && c === aiCol)) {
           
           const result = GameHandlers[gameMode].handleMove(board, aiRow, aiCol, currentPlayer);
           if (!result) return;
     
-          // 设置翻转动画
+          
           setBoard(prev => {
             const temp = prev.map(r => [...r]);
             result.flippedCells.forEach(([x, y]) => temp[x][y] = 'flipping');
@@ -206,7 +206,7 @@ const Board = ({
             setAiMoveRequested(false);
           }, 300);
         } else {
-          // 无效移动，切换回合
+          
           setCurrentPlayer('black');
           aiProcessing.current = false;
           setAiMoveRequested(false);
@@ -226,7 +226,7 @@ const Board = ({
     }
   }, [aiMoveRequested, gameMode, currentPlayer, winner, board, setBoard, setScores, setCurrentPlayer]); 
 
-  // 处理玩家点击
+  
   const handleCellClick = (row, col) => {
     if (
       board[row][col] !== null || 
@@ -253,14 +253,14 @@ const Board = ({
     if (gameMode === 'online' && socket) {
       console.log(`[FRONTEND] Sending move: row=${row}, col=${col}, player=${currentPlayer}`);
       
-      // 发送移动消息
+      
       socket.emit('send_move', {
         row: row,
         col: col
       });
     }
 
-    // 设置翻转动画
+    
     setBoard(prev => {
       const temp = prev.map(r => [...r]);
       result.flippedCells.forEach(([x, y]) => temp[x][y] = 'flipping');
@@ -276,7 +276,7 @@ const Board = ({
     }, 300);
   };
 
-  // AI自动下棋功能
+  
   useEffect(() => {
     const autoAIMove = async () => {
       if (!enableAI || !isMyTurn || gameMode !== 'online') return;
@@ -305,10 +305,10 @@ const Board = ({
         console.log("[AI] Received move:", moveData);
         
         if (moveData.row !== null && moveData.col !== null) {
-          // 验证这是一个有效的移动
+          
           if (validMoves.some(([r, c]) => r === moveData.row && c === moveData.col)) {
             console.log("[AI] Executing move...");
-            // 自动执行移动
+            
             handleCellClick(moveData.row, moveData.col);
           }
         }
@@ -317,9 +317,9 @@ const Board = ({
       }
     };
 
-    // 添加随机延迟使AI移动看起来更自然
+    
     if (enableAI && isMyTurn) {
-      const delay = Math.random() * 1000 + 500; // 500-1500ms的随机延迟
+      const delay = Math.random() * 1000 + 500; 
       const timeoutId = setTimeout(autoAIMove, delay);
       return () => clearTimeout(timeoutId);
     }
