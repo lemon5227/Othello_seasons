@@ -40,14 +40,29 @@ const Board = ({
       const opponentMoves = getValidMoves(board, opponent);
       
       if (opponentMoves.length === 0) {
+        // Game is over - calculate final score
         const newScores = calculateScore(board);
-        setWinner(newScores.black > newScores.white ? 'Black Wins!' : 
-                 newScores.white > newScores.black ? 'White Wins!' : 'It\'s a Tie!');
+        let winner;
+        if (newScores.black > newScores.white) {
+          winner = 'black';
+          setWinner('Black Wins!');
+        } else if (newScores.white > newScores.black) {
+          winner = 'white';
+          setWinner('White Wins!');
+        } else {
+          winner = 'draw';
+          setWinner('It\'s a Tie!');
+        }
+
+        // Send game over event in online mode
+        if (gameMode === 'online' && socket) {
+          socket.emit('game_over', { winner });
+        }
       } else {
         setCurrentPlayer(opponent);
       }
     }
-  }, [board, currentPlayer]); 
+  }, [board, currentPlayer, gameMode, socket]); 
 
   // handle opponent's move in online mode
   useEffect(() => {

@@ -510,6 +510,43 @@ def handle_end_game():
         if sid in active_connections:
             del active_connections[sid]
 
+@socketio.on('game_over')
+def handle_game_over(data):
+    """
+    Handle game over event
+    :param data: {winner: 'black'|'white'|'draw'}
+    """
+    sid = request.sid
+    logger.info(f"Game over for session: {sid}, winner: {data.get('winner')}")
+    
+    if sid in tcp_connections:
+        sock = tcp_connections[sid]
+        session = game_sessions.get(sid, {})
+          # Handle different winning scenarios
+        if data.get('winner') == 'draw':
+            # Case 2: Draw
+            if session.get('player_color') == 'black':
+                # Server (Black) sends draw message
+                send_message(sock, PROTOCOL_CODES["END_GAME"], player_char="NONE")
+            else:
+                # Client (White) sends acknowledgement
+                send_message(sock, PROTOCOL_CODES["OK"])
+        else:
+            # Case 1: Win/Loss
+            if session.get('player_color') == 'black':
+                # Server (Black) sends game end message
+                if data.get('winner') == 'black':
+                    # Black wins
+                    send_message(sock, PROTOCOL_CODES["END_GAME"], player_char="B")
+                else:
+                    # White wins
+                    send_message(sock, PROTOCOL_CODES["END_GAME"], player_char="W")
+            else:
+                # Client (White) always sends acknowledgement
+                send_message(sock, PROTOCOL_CODES["OK"])
+        
+        logger.info(f"Game over message sent for session: {sid}")
+
 # 启动函数
 def run_server():
     # 启动TCP消息处理线程
