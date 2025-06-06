@@ -445,18 +445,33 @@ function App() {
       <img src="logo_othello.png" alt="Logo Othello" className="logo"></img>
       <h1 className="game-title">Nature's Othello</h1>
 
-      <div className="season-select">
-        <label className="season-label">Season:</label>
-        <select 
-          value={season} 
-          onChange={e => setSeason(e.target.value)}
-          className="season-dropdown"
-        >
-          <option value="spring">🌸 Spring</option>
-          <option value="summer">☀️ Summer</option>
-          <option value="autumn">🍂 Autumn</option>
-          <option value="winter">❄️ Winter</option>
-        </select>
+        <div className="season-select">
+        <div className="season-buttons">
+          <button 
+            className={`season-button ${season === 'spring' ? 'active' : ''}`} 
+            onClick={() => setSeason('spring')}
+          >
+            🌸 Spring
+          </button>
+          <button 
+            className={`season-button ${season === 'summer' ? 'active' : ''}`} 
+            onClick={() => setSeason('summer')}
+          >
+            ☀️ Summer
+          </button>
+          <button 
+            className={`season-button ${season === 'autumn' ? 'active' : ''}`} 
+            onClick={() => setSeason('autumn')}
+          >
+            🍂 Autumn
+          </button>
+          <button 
+            className={`season-button ${season === 'winter' ? 'active' : ''}`} 
+            onClick={() => setSeason('winter')}
+          >
+            ❄️ Winter
+          </button>
+        </div>
       </div>
 
       {!gameMode ? (

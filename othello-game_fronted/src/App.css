@@ -195,25 +195,34 @@ button:hover {
   to { opacity: 1; transform: translateY(0);}
 }
 
-.season-select {
+.season-buttons {
   display: flex;
-  align-items: center;
   gap: 12px;
   justify-content: center;
-  margin-bottom: 18px;
-  animation: fadeInUp 1s;
 }
-.season-select select {
+
+.season-button {
+  padding: 8px 16px;
+  font-size: 1.1rem;
   border-radius: 8px;
   border: 1.5px solid #bbb;
-  padding: 8px 18px;
-  font-size: 1.1rem;
-  background: rgba(255,255,255,0.7);
-  transition: border 0.2s;
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--main-color, #003366);
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s, color 0.2s;
 }
-.season-select select:focus {
-  border: 1.5px solid var(--main-color, #222);
-  outline: none;
+
+.season-button.active {
+  background: var(--main-color, #003366);
+  color: white;
+  font-weight: bold;
+  transform: scale(1.05);
+}
+
+.season-button:hover {
+  background: rgba(0, 0, 0, 0.2);
+  color: white;
+  transform: scale(1.05);
 }
 
 button, .role-selection button {
