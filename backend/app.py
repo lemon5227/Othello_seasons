@@ -337,10 +337,8 @@ def handle_disconnect():
 
 @socketio.on('start_server')
 def handle_start_server():
-    """启动TCP服务器监听"""
     sid = request.sid
     logger.info(f"Starting TCP server for client: {sid}")
-    
     #start TCP server listener
     server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -349,17 +347,14 @@ def handle_start_server():
         server_sock.bind(('0.0.0.0', PORT))
         server_sock.listen(1)
         logger.info(f"[TCP SERVER] Server listening on port {PORT}")
-        
         #get local IP and send it to frontend
         local_ip = get_local_ip().json['ip']
         socketio.emit('local_ip', {'ip': local_ip}, room=sid)
         socketio.emit('server_started', {'ip': local_ip}, room=sid)
-        
         #wait for client connection
         client_sock, addr = server_sock.accept()
         client_ip = addr[0]
         logger.info(f"[TCP SERVER] Client connected: {client_ip}")
-        
         #notify frontend
         with connection_lock:
             tcp_connections[sid] = client_sock
@@ -368,7 +363,6 @@ def handle_start_server():
                 'opponent_ip': client_ip,
                 'player_color': 'black'
             }
-        
         socketio.emit('set_player_color', {'color': 'black'}, room=sid)
         socketio.emit('client_connected', {'client_ip': client_ip}, room=sid)
     except Exception as e:
@@ -397,10 +391,8 @@ def handle_connect_to_server(data):
                 'opponent_ip': server_ip,
                 'player_color': 'white'
             }
-        
         socketio.emit('set_player_color', {'color': 'white'}, room=sid)
         socketio.emit('connection_established', {'server_ip': server_ip}, room=sid)
-        
         #send init message
         send_message(sock, PROTOCOL_CODES["INIT"])
         
@@ -410,17 +402,13 @@ def handle_connect_to_server(data):
 
 @socketio.on('send_move')
 def handle_send_move(data):
-    """处理从前端发起的移动请求"""
     sid = request.sid
     logger.info(f"Received move from frontend: sid={sid}, data={data}")
-    
     #retrieve session
     if sid not in game_sessions:
         logger.error(f"Error: No game session for sid={sid}")
         return
-        
     session = game_sessions[sid]
-    
     #retrieve TCP connection
     if sid not in tcp_connections:
         logger.error(f"Error: No TCP connection for sid={sid}")
@@ -452,7 +440,6 @@ def handle_end_game():
         session = game_sessions.get(sid, {})
         player_char = 'B' if session.get('player_color') == 'black' else 'W'
         send_message(sock, PROTOCOL_CODES["END_GAME"], player_char=player_char)
-        
     #clean connection
     with connection_lock:
         if sid in tcp_connections:
@@ -472,7 +459,6 @@ def handle_end_game():
 def handle_game_over(data):
     """
     Handle game over event
-    :param data: {winner: 'black'|'white'|'draw'}
     """
     sid = request.sid
     logger.info(f"Game over for session: {sid}, winner: {data.get('winner')}")
