@@ -10,13 +10,13 @@ const Controls = ({
   setScores,
   setCurrentPlayer,
   onReset,
-  gameMode // 添加gameMode属性
+  gameMode
 }) => {
   const [isListening, setIsListening] = useState(false);
   const [error, setError] = useState(null);
   
   const handleVoiceCommand = async () => {  
-    if (isListening) return; // 防止重复触发
+    if (isListening) return;
     
     setIsListening(true);
     setError(null);
@@ -47,14 +47,14 @@ const Controls = ({
       const { row, col } = data.position;
       console.log("[Voice] Received position:", { row, col });
 
-      // 检查移动是否有效
+      
       const result = GameHandlers[gameMode].handleMove(board, row, col, currentPlayer);      if (!result) {
         throw new Error('Invalid move position');
       }
 
       console.log("[Voice] Move is valid, applying changes...");
       
-      // 设置翻转动画
+      
       setBoard(prev => {
         const temp = prev.map(r => [...r]);
         result.flippedCells.forEach(([x, y]) => {
@@ -65,7 +65,7 @@ const Controls = ({
         return temp;
       });
       
-      // 应用最终状态
+      
       setTimeout(() => {
         setBoard(result.newBoard);
         const newScores = calculateScore(result.newBoard);
