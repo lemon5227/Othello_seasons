@@ -39,29 +39,29 @@ PORT = 4321
 BUFFER_SIZE = 1024
 
 # Global state
-game_sessions = {}    # {socket.id: {role: "server|client", opponent_ip: "x.x.x.x", player_color: "black|white"}}
-tcp_connections = {}  # {socket.id: socket connection}
-active_connections = {}  # {socket.id: connection_time}
+game_sessions = {}    
+tcp_connections = {}  
+active_connections = {} 
 connection_lock = threading.Lock()
 
-# 创建Flask应用
+#create Flask app
 app = Flask(__name__)
 CORS(app)
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 
-# ======== HTTP路由部分 ========
+#HTTP Route Section
 
 @app.route('/speech/move', methods=['POST'])
 def handle_speech_request():
     """Handle speech movement recognition request"""
     logger.info("Handling speech request")
     try:
-        # 调用语音识别模块
+        #call the voice recognition module
         result = take_command()
         
         if result["success"]:
             try:
-                # 将类似 "C4" 的命令转换为 (row, col)
+                #convert a command string to tuple
                 command = result["command"].strip().upper()
                 if len(command) != 2 or not command[0].isalpha() or not command[1].isdigit():
                     raise ValueError("Invalid command format")
@@ -105,7 +105,7 @@ def handle_ai_move_http():
     logger.info("Handling AI move request")
     try:
         data = request.json
-        # 调用IA.py中的AI逻辑
+        #call the AI fonction
         move = get_ai_move_from_json(data)
         
         if move:
@@ -137,33 +137,22 @@ def get_local_ip():
         logger.error(f"Error getting local IP: {str(e)}")
         return jsonify({'ip': '127.0.0.1'})
 
-# ======== Online Battle Part (Socket.IO Events) ========
-
+#online part Socket.IO Events
 def build_message(code, move_str=None, player_char=None):
     """
-    Build protocol compliant message format
-    :param code: Protocol code
-    :param move_str: Move string (e.g., "C3")
-    :param player_char: Player identifier ('B' or 'W')
-    :return: Formatted message string
+    Build protocol commun message format
     """
     parts = [str(code)]
     
     if move_str is not None:
         parts.append(move_str)
-        
     if player_char is not None:
         parts.append(player_char)
-        
     return "|".join(parts)
 
 def send_message(sock, code, move_str=None, player_char=None):
     """
     Send protocol message
-    :param sock: Socket object
-    :param code: Protocol code
-    :param move_str: Move string
-    :param player_char: Player identifier
     """
     try:
         msg = build_message(code, move_str, player_char)
@@ -181,34 +170,30 @@ def start_tcp_server():
         
         while True:
             try:
-                # 创建服务器套接字
+                #create server socket
                 server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
                 server_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 server_sock.bind(('0.0.0.0', PORT))
                 server_sock.listen(5)
                 logger.info(f"[TCP SERVER] Listening on port {PORT}")
-                
                 while True:
                     client_sock, client_addr = server_sock.accept()
                     client_ip = client_addr[0]
                     logger.info(f"[TCP SERVER] Client connected: {client_ip}")
-                    
                     # Find server waiting for connection
                     found = False
                     for sid, session in game_sessions.items():
                         if session['role'] == 'server' and session.get('opponent_ip') is None:
-                            # 保存连接
+                            #save connection
                             with connection_lock:
                                 tcp_connections[sid] = client_sock
                                 active_connections[sid] = datetime.now()
                                 game_sessions[sid]['opponent_ip'] = client_ip
-                            
-                            # 通知前端
+                            #notify frontend
                             socketio.emit('client_connected', {
                                 'client_ip': client_ip
                             }, room=sid)
-                            
-                            # 发送初始化确认
+                            #send initialization  game
                             send_message(client_sock, PROTOCOL_CODES["INIT"])
                             found = True
                             break
@@ -230,41 +215,33 @@ def start_tcp_server():
                     server_sock.close()
                 except:
                     pass
-    
-    # 启动守护线程
     threading.Thread(target=server_listener, daemon=True).start()
 
 def tcp_message_handler():
     """Handle all incoming TCP messages"""
     logger.info("TCP message handler started")
-    
     while True:
         try:
-            # Check all active connections
+            # Check all actives connection
             with connection_lock:
                 sockets_to_check = list(tcp_connections.values())
-            
             if not sockets_to_check:
                 time.sleep(0.1)
                 continue
-              # Check which sockets have data to read
+              # Check which socket have data to read
             readable, _, _ = select.select(sockets_to_check, [], [], 0.1)
-            
             for sock in readable:
                 try:
                     data = sock.recv(BUFFER_SIZE)
                     if not data:  # Connection closed
                         continue
-                    
                     msg = data.decode('utf-8').strip()
                     logger.info(f"[RECEIVED] {msg}")
-                    
                     # Parse message
                     parts = msg.split('|')
                     if len(parts) < 1:
                         logger.warning(f"Invalid message format: {msg}")
                         continue
-                    
                     # Find associated session
                     session_id = None
                     with connection_lock:
@@ -272,25 +249,20 @@ def tcp_message_handler():
                             if s_sock == sock:
                                 session_id = sid
                                 break
-                    
                     if not session_id or session_id not in game_sessions:
                         logger.error(f"No session found for socket: {msg}")
                         continue
-                    
                     session = game_sessions[session_id]
-                    
                     try:
                         code = int(parts[0])
                     except ValueError:
                         logger.warning(f"Invalid code in message: {msg}")
                         continue
-                    
                     # Handle INIT message
                     if code == PROTOCOL_CODES["INIT"]:
                         if len(parts) == 3:
                             player_char = parts[2]
                             color = 'black' if player_char == 'B' else 'white'
-                            
                             # Set black pieces for server mode
                             if session['role'] == 'server':
                                 session['player_color'] = 'black'
@@ -301,18 +273,16 @@ def tcp_message_handler():
                                 'server_ip': session.get('opponent_ip', '')
                             }, room=session_id)
                             logger.info(f"Connection established for session {session_id}")
-                            
-                    # 处理MOVE消息
+                    #handle MOVE messagde
                     elif code == PROTOCOL_CODES["MOVE"]:
                         if len(parts) >= 3:
                             position = parts[1]
                             player_char = parts[2]
-                              # Convert to row-column coordinates (C3 -> row=2, col=2)
+                              #convert to row-column coordinates (string to tuple)
                             col_char = position[0].upper()
                             row_num = int(position[1])
-                            col = ord(col_char) - 65  # A=0, B=1, etc.
-                            row = row_num - 1  # 1-based to 0-based
-                            
+                            col = ord(col_char) - 65
+                            row = row_num - 1
                             # Forward to frontend
                             socketio.emit('opponent_move', {
                                 'row': row,
@@ -320,28 +290,25 @@ def tcp_message_handler():
                                 'player': 'black' if player_char == 'B' else 'white'
                             }, room=session_id)
                             logger.info(f"Forwarded move to frontend: row={row}, col={col}")
-                    
-                    # Handle game end
+
+                    #handle game end
                     elif code == PROTOCOL_CODES["END_GAME"]:
                         socketio.emit('game_ended', {
                             'message': "Game ended by opponent"
                         }, room=session_id)
                         logger.info(f"Game ended by opponent: {session_id}")
                     
-                    # Handle resignation
+                    #handle resignation
                     elif code == PROTOCOL_CODES["RESIGN"]:
                         socketio.emit('opponent_resigned', {
                             'message': "Opponent resigned"
                         }, room=session_id)
                         logger.info(f"Opponent resigned: {session_id}")
-                    
                 except Exception as e:
                     logger.error(f"Error processing message: {str(e)}")
                     continue
-                    
         except Exception as e:
             logger.error(f"TCP message handler error: {str(e)}")
-        
         time.sleep(0.1)
 
 @socketio.on('connect')
@@ -354,7 +321,7 @@ def handle_disconnect():
     logger.info(f"Client disconnected: {sid}")
     
     with connection_lock:
-        # 清理连接
+        #clean connections
         if sid in tcp_connections:
             try:
                 tcp_connections[sid].close()
@@ -374,7 +341,7 @@ def handle_start_server():
     sid = request.sid
     logger.info(f"Starting TCP server for client: {sid}")
     
-    # 创建服务器套接字
+    #start TCP server listener
     server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     
@@ -383,17 +350,17 @@ def handle_start_server():
         server_sock.listen(1)
         logger.info(f"[TCP SERVER] Server listening on port {PORT}")
         
-        # 获取本地IP并发送给前端
+        #get local IP and send it to frontend
         local_ip = get_local_ip().json['ip']
         socketio.emit('local_ip', {'ip': local_ip}, room=sid)
         socketio.emit('server_started', {'ip': local_ip}, room=sid)
         
-        # 等待客户端连接
+        #wait for client connection
         client_sock, addr = server_sock.accept()
         client_ip = addr[0]
         logger.info(f"[TCP SERVER] Client connected: {client_ip}")
         
-        # 保存连接
+        #notify frontend
         with connection_lock:
             tcp_connections[sid] = client_sock
             game_sessions[sid] = {
@@ -402,10 +369,8 @@ def handle_start_server():
                 'player_color': 'black'
             }
         
-        # 通知前端
         socketio.emit('set_player_color', {'color': 'black'}, room=sid)
         socketio.emit('client_connected', {'client_ip': client_ip}, room=sid)
-        
     except Exception as e:
         logger.error(f"Error starting server: {str(e)}")
         socketio.emit('server_error', {'message': str(e)}, room=sid)
@@ -414,20 +379,17 @@ def handle_start_server():
 
 @socketio.on('connect_to_server')
 def handle_connect_to_server(data):
-    """连接指定的服务器"""
+    """connect to specified server"""
     sid = request.sid
     server_ip = data.get('ip')
     
     if not server_ip:
         socketio.emit('connection_failed', {'message': "Missing server IP"}, room=sid)
         return
-    
     try:
         logger.info(f"[CLIENT] Connecting to server at {server_ip}:{PORT}")
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         sock.connect((server_ip, PORT))
-        
-        # 保存连接
         with connection_lock:
             tcp_connections[sid] = sock
             game_sessions[sid] = {
@@ -436,11 +398,10 @@ def handle_connect_to_server(data):
                 'player_color': 'white'
             }
         
-        # 通知前端
         socketio.emit('set_player_color', {'color': 'white'}, room=sid)
         socketio.emit('connection_established', {'server_ip': server_ip}, room=sid)
         
-        # 发送初始化消息
+        #send init message
         send_message(sock, PROTOCOL_CODES["INIT"])
         
     except Exception as e:
@@ -453,31 +414,28 @@ def handle_send_move(data):
     sid = request.sid
     logger.info(f"Received move from frontend: sid={sid}, data={data}")
     
-    # 获取会话
+    #retrieve session
     if sid not in game_sessions:
         logger.error(f"Error: No game session for sid={sid}")
         return
         
     session = game_sessions[sid]
     
-    # 获取TCP连接
+    #retrieve TCP connection
     if sid not in tcp_connections:
         logger.error(f"Error: No TCP connection for sid={sid}")
         return
         
     sock = tcp_connections[sid]
     
-    # 准备数据
     row = data['row']
     col = data['col']
     player_color = session['player_color']
-    
-    # 转换为协议格式 (C3, D4等)
-    col_char = chr(65 + col)  # 0->A, 1->B, 2->C...
-    move_str = f"{col_char}{row + 1}"  # 0-based row to 1-based
+    #convert tuple to string
+    col_char = chr(65 + col)
+    move_str = f"{col_char}{row + 1}"
     player_char = 'B' if player_color == 'black' else 'W'
-    
-    # 发送移动消息
+    #send move message
     if send_message(sock, PROTOCOL_CODES["MOVE"], move_str, player_char):
         logger.info(f"Sent MOVE to opponent: {move_str} ({player_char})")
     else:
@@ -485,7 +443,7 @@ def handle_send_move(data):
 
 @socketio.on('end_game')
 def handle_end_game():
-    """结束游戏"""
+    """handle end game"""
     sid = request.sid
     logger.info(f"Ending game for session: {sid}")
     
@@ -495,7 +453,7 @@ def handle_end_game():
         player_char = 'B' if session.get('player_color') == 'black' else 'W'
         send_message(sock, PROTOCOL_CODES["END_GAME"], player_char=player_char)
         
-    # 清理连接
+    #clean connection
     with connection_lock:
         if sid in tcp_connections:
             try:
@@ -522,19 +480,19 @@ def handle_game_over(data):
     if sid in tcp_connections:
         sock = tcp_connections[sid]
         session = game_sessions.get(sid, {})
-          # Handle different winning scenarios
+          #handle different winning scenarios
         if data.get('winner') == 'draw':
-            # Case 2: Draw
+            #Draw
             if session.get('player_color') == 'black':
-                # Server (Black) sends draw message
+                # Server sends draw message
                 send_message(sock, PROTOCOL_CODES["END_GAME"], player_char="NONE")
             else:
-                # Client (White) sends acknowledgement
+                # Client sends OK message
                 send_message(sock, PROTOCOL_CODES["OK"])
         else:
-            # Case 1: Win/Loss
+            #Win/Loss
             if session.get('player_color') == 'black':
-                # Server (Black) sends game end message
+                # Server sends game end message
                 if data.get('winner') == 'black':
                     # Black wins
                     send_message(sock, PROTOCOL_CODES["END_GAME"], player_char="B")
@@ -542,17 +500,17 @@ def handle_game_over(data):
                     # White wins
                     send_message(sock, PROTOCOL_CODES["END_GAME"], player_char="W")
             else:
-                # Client (White) always sends acknowledgement
+                # Client sends OK message
                 send_message(sock, PROTOCOL_CODES["OK"])
         
         logger.info(f"Game over message sent for session: {sid}")
 
-# 启动函数
+
 def run_server():
-    # 启动TCP消息处理线程
+    #start TCP message handling thread
     threading.Thread(target=tcp_message_handler, daemon=True).start()
     
-    # 启动Socket.IO服务器
+    #start Socket.IO server
     host = '0.0.0.0'
     port = int(os.environ.get('PORT', 5001))
     
