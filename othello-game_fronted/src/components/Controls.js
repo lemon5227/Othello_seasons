@@ -35,24 +35,26 @@ const Controls = ({
       });
         if (!response.ok) {
         throw new Error(`Voice recognition failed (${response.status})`);
-      }
-
-      const data = await response.json();
+      }      const data = await response.json();
       console.log("[Voice] Server response:", data);
       
-      if (!data.success) {
+      if (!data.valid) {
         throw new Error(data.error || 'Invalid voice command');
       }
 
       const { row, col } = data.position;
       console.log("[Voice] Received position:", { row, col });
 
+        console.log("[Voice] Attempting move:", { row, col, currentPlayer });
+      const result = GameHandlers[gameMode].handleMove(board, row, col, currentPlayer);
       
-      const result = GameHandlers[gameMode].handleMove(board, row, col, currentPlayer);      if (!result) {
+      if (!result) {
+        console.log("[Voice] Move was rejected by game handler");
         throw new Error('Invalid move position');
       }
 
       console.log("[Voice] Move is valid, applying changes...");
+      console.log("[Voice] Move result:", result);
       
       
       setBoard(prev => {
