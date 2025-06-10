@@ -4,3 +4,5 @@ Flask_SocketIO==5.5.1
 numpy==2.2.6
 scikit_learn==1.6.1
 speechrecognition==3.14.2
+PyAudio==0.2.13  # for audio input
+python-dotenv==1.0.0  # for environment variables
