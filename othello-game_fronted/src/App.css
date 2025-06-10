@@ -35,8 +35,8 @@ h1 {
   justify-content: center;
   animation: fadeInUp 0.8s;
 
-  -webkit-text-stroke: 1.2px white; /* contour blanc */
-  text-stroke: 2.0px white; /* version standard */
+  -webkit-text-stroke: 1.2px white;
+  text-stroke: 2.0px white;
 }
 
 
@@ -85,7 +85,7 @@ button:hover {
   bottom: 32px;
   right: 32px;
   z-index: 10;
-  background: #ff6666; /* couleur unie rouge */
+  background: #ff6666;
   color: #fff;
   font-size: 1.1rem;
   padding: 14px 28px;
@@ -123,35 +123,35 @@ button:hover {
   outline: none;
 }
 
-/* Été */
+
 .season-summer {
   --main-bg: #f7e9a0;
   --main-color: #1e5631;
   background: url('./assets/bg_summer.jpg') center/cover no-repeat fixed;
 }
 
-/* Automne */
+
 .season-autumn {
   --main-bg: #fbeee0;
   --main-color: #f57709;
   background: url('./assets/bg_autumn.jpg') center/cover no-repeat fixed;
 }
 
-/* Hiver */
+
 .season-winter {
   --main-bg: #e0f7fa;
   --main-color: #1565c0;
   background: url('./assets/bg_winter.jpg') center/cover no-repeat fixed;
 }
 
-/* Printemps */
+
 .season-spring {
   --main-bg: #e3fcec;
   --main-color: #388e3c;
   background: url('./assets/bg_spring.jpg') center/cover no-repeat fixed;
 }
 
-/* Utilisation des variables */
+
 .App {
   background-color: var(--main-bg);
   color: var(--main-color);
@@ -161,21 +161,6 @@ button:hover {
   background-color: var(--board-bg);
   color: var(--main-color);
 }
-
-/* .cell {
-  background-color: var(--cell-bg);
-} */
-
-/* .piece.black {
-  background-color: var(--piece-black) !important;
-  background: none !important;
-}
-
-.piece.white {
-  background-color: var(--piece-white) !important;
-  background: none !important;
-  border: 1px solid #bbb;
-} */
 
 .glass-panel, .online-setup, .game-mode {
   background: rgba(255,255,255,0.55);
@@ -226,7 +211,7 @@ button:hover {
 }
 
 button, .role-selection button {
-  background: var(--main-color, #003366); /* fond uni */
+  background: var(--main-color, #003366);
   color: #fff;
   font-weight: 600;
   font-size: 1.1rem;

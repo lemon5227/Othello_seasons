@@ -29,7 +29,7 @@ export const getValidMoves = (board, player) => {
           y >= 0 && y < 8 &&
           board[x][y] !== null && 
           board[x][y] !== player &&
-          board[x][y] !== 'flipping' // 忽略翻转中的棋子
+          board[x][y] !== 'flipping'
         ) {
           foundOpponent = true;
           x += dx;
@@ -40,7 +40,7 @@ export const getValidMoves = (board, player) => {
           foundOpponent &&
           x >= 0 && x < 8 &&
           y >= 0 && y < 8 &&
-          (board[x][y] === player || board[x][y] === 'flipping') // 考虑翻转中的己方棋子
+          (board[x][y] === player || board[x][y] === 'flipping')
         ) {
           moves.add(`${row},${col}`);
           break;
@@ -58,7 +58,7 @@ export const getValidMoves = (board, player) => {
 export const makeMove = (board, row, col, player) => {
   if (board[row][col] !== null && board[row][col] !== 'flipping') return null;
 
-  // 创建新的完全克隆的棋盘，不共享引用
+  
   const newBoard = board.map(r => r.slice());
   let flippedCells = [];
 
@@ -84,15 +84,15 @@ export const makeMove = (board, row, col, player) => {
 
   if (flippedCells.length === 0) return null;
 
-  // 翻转棋子
+  
   flippedCells.forEach(([x, y]) => {
-    newBoard[x][y] = player; // 设置为实际颜色
+    newBoard[x][y] = player; 
   });
   
-  // 放置新棋子
+  
   newBoard[row][col] = player;
   
-  // 返回最终状态（没有flipping状态）
+  
   return { 
     newBoard, 
     flippedCells,
@@ -103,7 +103,7 @@ export const makeMove = (board, row, col, player) => {
 export const calculateScore = (board) => {
   let black = 0, white = 0;
   board.forEach(row => row.forEach(cell => {
-    // 只计算最终状态的棋子
+    
     if (cell === 'black' || cell === 'flipping-black') black++;
     if (cell === 'white' || cell === 'flipping-white') white++;
   }));
